@@ -37,48 +37,6 @@ function clearSearch() {
 <template>
   <header class="app-header">
     <div class="app-header__panel">
-      <div class="app-header__decor" aria-hidden="true">
-        <span class="confetti confetti--bar-top-one"></span>
-        <span class="confetti confetti--arc-top"></span>
-        <span class="confetti confetti--bar-top-two"></span>
-        <span class="confetti confetti--drop-top"></span>
-        <span class="confetti confetti--ring-top"></span>
-        <svg class="confetti confetti--doodle" viewBox="0 0 48 32" fill="none">
-          <path
-            d="M7 27c-5-6 1-16 9-11 6 4 11 1 11-4 0-5 8-7 11-2"
-            stroke="#ff9787"
-            stroke-width="5"
-            stroke-linecap="round"
-          />
-          <circle cx="19" cy="7" r="6" fill="#ffb1a5" />
-          <circle cx="17.5" cy="6.5" r="1" fill="#ffffff" />
-          <circle cx="21.5" cy="6.5" r="1" fill="#ffffff" />
-          <path
-            d="M17.5 9.3c1 1 2.4 1 3.4 0"
-            stroke="#ffffff"
-            stroke-width="1.2"
-            stroke-linecap="round"
-          />
-        </svg>
-        <span class="confetti confetti--arc-right"></span>
-        <span class="confetti confetti--dome">
-          <svg class="confetti__flower" viewBox="0 0 28 28" fill="none">
-            <g fill="#ffb39f">
-              <circle cx="14" cy="6.5" r="5" />
-              <circle cx="21" cy="11.6" r="5" />
-              <circle cx="18.3" cy="19.6" r="5" />
-              <circle cx="9.7" cy="19.6" r="5" />
-              <circle cx="7" cy="11.6" r="5" />
-            </g>
-            <circle cx="14" cy="13.6" r="3.8" fill="#ff8d76" />
-          </svg>
-        </span>
-        <span class="confetti confetti--bar-bottom-left"></span>
-        <span class="confetti confetti--bar-bottom-mid"></span>
-        <span class="confetti confetti--ring-bottom"></span>
-        <span class="confetti confetti--arc-bottom"></span>
-      </div>
-
       <a class="app-header__logo" href="/" aria-label="Вкусность Маркет — на главную">
         Вкусность маркет
       </a>
@@ -186,15 +144,6 @@ function clearSearch() {
   background: var(--color-surface);
   border-radius: 26px;
   box-shadow: 0 3px 16px rgba(31, 32, 36, 0.05);
-}
-
-.app-header__decor {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  border-radius: inherit;
 }
 
 .app-header__logo,
@@ -415,146 +364,6 @@ function clearSearch() {
   outline-offset: 2px;
 }
 
-.confetti {
-  position: absolute;
-  display: block;
-  pointer-events: none;
-}
-
-.confetti--bar-top-one {
-  top: 1px;
-  left: 2.7%;
-  width: 20px;
-  height: 8px;
-  background: #ffb074;
-  border-radius: 4px;
-  transform: rotate(36deg);
-}
-
-.confetti--arc-top {
-  top: -12px;
-  left: 5.9%;
-  width: 26px;
-  height: 26px;
-  border: 5px solid #ffb6c4;
-  border-bottom-color: transparent;
-  border-left-color: transparent;
-  border-radius: 50%;
-  transform: rotate(14deg);
-}
-
-.confetti--bar-top-two {
-  top: 5px;
-  left: 9.2%;
-  width: 22px;
-  height: 8px;
-  background: #ffb074;
-  border-radius: 4px;
-  transform: rotate(56deg);
-}
-
-.confetti--drop-top {
-  top: -6px;
-  left: 30.3%;
-  width: 18px;
-  height: 10px;
-  background: #ffa7bd;
-  border-radius: 50%;
-  transform: rotate(-42deg);
-}
-
-.confetti--ring-top {
-  top: -10px;
-  left: 42%;
-  width: 25px;
-  height: 25px;
-  border: 4px solid #1c7d7d;
-  border-right-color: transparent;
-  border-radius: 50%;
-  transform: rotate(30deg);
-}
-
-.confetti--doodle {
-  top: -2px;
-  left: 65.4%;
-  width: 42px;
-  height: 28px;
-}
-
-.confetti--arc-right {
-  top: -8px;
-  left: 95.4%;
-  width: 24px;
-  height: 24px;
-  border: 5px solid #ffb1c1;
-  border-bottom-color: transparent;
-  border-left-color: transparent;
-  border-radius: 50%;
-  transform: rotate(15deg);
-}
-
-.confetti--dome {
-  bottom: -1px;
-  left: clamp(130px, 11.5vw, 222px);
-  width: 64px;
-  height: 44px;
-  background: #1c7d7d;
-  border-radius: 52px 52px 7px 7px;
-}
-
-.confetti__flower {
-  position: absolute;
-  top: -14px;
-  right: -10px;
-  width: 28px;
-  height: 28px;
-  filter: drop-shadow(0 2px 3px rgba(28, 125, 125, 0.12));
-  transform: rotate(10deg);
-}
-
-.confetti--bar-bottom-left {
-  bottom: 7px;
-  left: 2.7%;
-  width: 26px;
-  height: 8px;
-  background: #ffb074;
-  border-radius: 4px;
-  transform: rotate(43deg);
-}
-
-.confetti--bar-bottom-mid {
-  bottom: -2px;
-  left: 27.9%;
-  width: 25px;
-  height: 8px;
-  background: #ff6a5c;
-  border-radius: 4px;
-  transform: rotate(-58deg);
-}
-
-.confetti--ring-bottom {
-  bottom: -10px;
-  left: 52.7%;
-  width: 25px;
-  height: 25px;
-  border: 4px solid #f1cfb3;
-  border-right-color: transparent;
-  border-radius: 50%;
-  transform: rotate(25deg);
-}
-
-.confetti--arc-bottom {
-  bottom: -8px;
-  left: 88.6%;
-  width: 24px;
-  height: 26px;
-  border: 6px solid #1c7d7d;
-  border-top-color: transparent;
-  border-right-color: transparent;
-  border-radius: 50%;
-  transform: rotate(32deg);
-}
-
 @media (max-width: 1100px) {
   .app-header {
     padding: 10px 20px 12px;
@@ -668,24 +477,6 @@ function clearSearch() {
     line-height: 1;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .confetti--arc-top,
-  .confetti--bar-top-two,
-  .confetti--ring-top,
-  .confetti--doodle,
-  .confetti--arc-right,
-  .confetti--dome,
-  .confetti--bar-bottom-left,
-  .confetti--bar-bottom-mid,
-  .confetti--ring-bottom,
-  .confetti--arc-bottom {
-    display: none;
-  }
-
-  .confetti--drop-top {
-    right: 26%;
-    left: auto;
   }
 }
 </style>
