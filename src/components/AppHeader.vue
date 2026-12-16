@@ -1,5 +1,8 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import addressIcon from '@/assets/images/other/символ адреса.png'
+import accountIcon from '@/assets/images/other/символ аккаунта.png'
+import searchIcon from '@/assets/images/other/символ поиска лупа.png'
 import AddressModal from '@/components/modals/AddressModal.vue'
 import AuthModal from '@/components/modals/AuthModal.vue'
 
@@ -7,11 +10,8 @@ const searchQuery = ref('')
 const address = ref('')
 const userPhone = ref('')
 const activeModal = ref(null)
-const isMenuOpen = ref(false)
-const moreRef = ref(null)
 
 function openModal(modal) {
-  isMenuOpen.value = false
   activeModal.value = modal
 }
 
@@ -32,28 +32,6 @@ function handleAuthSubmit(phone) {
 function clearSearch() {
   searchQuery.value = ''
 }
-
-function handleDocumentPointerDown(event) {
-  if (isMenuOpen.value && moreRef.value && !moreRef.value.contains(event.target)) {
-    isMenuOpen.value = false
-  }
-}
-
-function handleDocumentKeydown(event) {
-  if (event.key === 'Escape' && isMenuOpen.value) {
-    isMenuOpen.value = false
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', handleDocumentPointerDown)
-  document.addEventListener('keydown', handleDocumentKeydown)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
-  document.removeEventListener('keydown', handleDocumentKeydown)
-})
 </script>
 
 <template>
@@ -102,70 +80,20 @@ onBeforeUnmount(() => {
       </div>
 
       <a class="app-header__logo" href="/" aria-label="Вкусность Маркет — на главную">
-        вкусность маркет
+        Вкусность маркет
       </a>
-
-      <button
-        type="button"
-        class="header-address"
-        :title="address || 'Указать адрес доставки'"
-        aria-haspopup="dialog"
-        @click="openModal('address')"
-      >
-        <span class="header-address__icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 21s7-5.4 7-11.5A7 7 0 0 0 5 9.5C5 15.6 12 21 12 21Z"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <circle cx="12" cy="9.5" r="2.5" stroke="currentColor" stroke-width="2" />
-          </svg>
-        </span>
-        <span class="header-address__text">
-          <span class="header-address__caption">Доставка</span>
-          <span class="header-address__value">{{ address || 'Укажите адрес' }}</span>
-        </span>
-        <svg
-          class="header-address__chevron"
-          width="14"
-          height="14"
-          viewBox="0 0 16 16"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="m4 6 4 4 4-4"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
 
       <form
         class="header-search"
         role="search"
         @submit.prevent
       >
-        <svg
+        <img
+          :src="searchIcon"
           class="header-search__icon"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
+          alt=""
           aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.2" />
-          <path
-            d="m16.2 16.2 4.3 4.3"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-          />
-        </svg>
+        />
         <input
           v-model="searchQuery"
           class="header-search__input"
@@ -199,77 +127,26 @@ onBeforeUnmount(() => {
           type="button"
           class="header-login"
           :title="userPhone ? `Вы вошли как ${userPhone}` : undefined"
+          :aria-label="userPhone ? 'Вы вошли' : 'Войти'"
           aria-haspopup="dialog"
           @click="openModal('auth')"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="8" r="3.6" fill="currentColor" />
-            <path
-              d="M4.8 19.2c.7-3.6 3.4-5.6 7.2-5.6s6.5 2 7.2 5.6c.1.6-.4 1.1-1 1.1H5.8c-.6 0-1.1-.5-1-1.1Z"
-              fill="currentColor"
-            />
-          </svg>
+          <img :src="accountIcon" class="header-login__icon" alt="" aria-hidden="true" />
           <span class="header-login__label">{{ userPhone ? 'Вы вошли' : 'Войти' }}</span>
         </button>
-
-        <div ref="moreRef" class="header-more">
-          <button
-            type="button"
-            class="header-more__button"
-            aria-label="Дополнительное меню"
-            aria-haspopup="menu"
-            :aria-expanded="isMenuOpen"
-            @click="isMenuOpen = !isMenuOpen"
-          >
-            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 3.2C6.7 3.2 2.4 6.95 2.4 11.6c0 2.2.9 4.2 2.4 5.75l-.85 3.45 3.9-.9c1.28.5 2.68.78 4.15.78 5.3 0 9.6-3.75 9.6-8.4S17.3 3.2 12 3.2Z"
-                fill="currentColor"
-              />
-              <circle cx="8" cy="11.7" r="1.25" fill="#f2f2f3" />
-              <circle cx="12" cy="11.7" r="1.25" fill="#f2f2f3" />
-              <circle cx="16" cy="11.7" r="1.25" fill="#f2f2f3" />
-            </svg>
-          </button>
-
-          <Transition name="menu">
-            <div v-if="isMenuOpen" class="header-menu" role="menu">
-              <button
-                type="button"
-                class="header-menu__item"
-                role="menuitem"
-                @click="openModal('address')"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M12 21s7-5.4 7-11.5A7 7 0 0 0 5 9.5C5 15.6 12 21 12 21Z"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linejoin="round"
-                  />
-                  <circle cx="12" cy="9.5" r="2.5" stroke="currentColor" stroke-width="2" />
-                </svg>
-                <span>Адрес доставки</span>
-              </button>
-              <button
-                type="button"
-                class="header-menu__item"
-                role="menuitem"
-                @click="openModal('auth')"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="8" r="3.6" fill="currentColor" />
-                  <path
-                    d="M4.8 19.2c.7-3.6 3.4-5.6 7.2-5.6s6.5 2 7.2 5.6c.1.6-.4 1.1-1 1.1H5.8c-.6 0-1.1-.5-1-1.1Z"
-                    fill="currentColor"
-                  />
-                </svg>
-                <span>Вход или регистрация</span>
-              </button>
-            </div>
-          </Transition>
-        </div>
       </div>
+
+      <button
+        type="button"
+        class="header-address"
+        :title="address ? `Адрес доставки: ${address}` : 'Указать адрес доставки'"
+        :aria-label="address ? `Адрес доставки: ${address}` : 'Указать адрес доставки'"
+        aria-haspopup="dialog"
+        @click="openModal('address')"
+      >
+        <img :src="addressIcon" class="header-address__icon" alt="" aria-hidden="true" />
+        <span class="header-address__label">{{ address || 'Укажите адрес' }}</span>
+      </button>
     </div>
 
     <AddressModal
@@ -297,8 +174,8 @@ onBeforeUnmount(() => {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: auto minmax(150px, 225px) minmax(0, 1fr) auto;
-  grid-template-areas: 'logo address search actions';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'logo search actions address';
   align-items: center;
   column-gap: clamp(12px, 1.2vw, 22px);
   width: 100%;
@@ -321,9 +198,9 @@ onBeforeUnmount(() => {
 }
 
 .app-header__logo,
-.header-address,
 .header-search,
-.app-header__actions {
+.app-header__actions,
+.header-address {
   position: relative;
   z-index: 1;
 }
@@ -361,74 +238,40 @@ onBeforeUnmount(() => {
 
 .header-address {
   grid-area: address;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 6px 10px 6px 7px;
-  text-align: left;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 18px;
-  transition: background-color 0.18s ease;
-}
-
-.header-address:hover {
-  background: #f7f7f8;
-}
-
-.header-address:focus-visible {
-  outline: 3px solid rgba(255, 59, 92, 0.28);
-  outline-offset: 2px;
-}
-
-.header-address__icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  color: var(--color-brand);
-  background: #fff0f3;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  cursor: pointer;
+  background: var(--color-control);
+  border: 0;
   border-radius: 50%;
+  transition:
+    background-color 0.18s ease,
+    transform 0.15s ease;
 }
 
-.header-address__text {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.header-address:hover {
+  background: var(--color-control-hover);
 }
 
-.header-address__caption {
-  color: var(--color-muted);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.15;
+.header-address:active {
+  transform: scale(0.96);
 }
 
-.header-address__value {
-  overflow: hidden;
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.header-address__icon {
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  mix-blend-mode: multiply;
 }
 
-.header-address__chevron {
-  flex: none;
-  color: var(--color-muted);
-  transition: transform 0.18s ease;
-}
-
-.header-address:hover .header-address__chevron {
-  color: var(--color-text);
-  transform: translateY(1px);
+.header-address__label {
+  display: none;
 }
 
 .header-search {
@@ -442,9 +285,12 @@ onBeforeUnmount(() => {
 .header-search__icon {
   position: absolute;
   left: 20px;
-  color: var(--color-text);
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
   pointer-events: none;
-  transition: color 0.18s ease;
+  user-select: none;
+  transition: opacity 0.18s ease;
 }
 
 .header-search__input {
@@ -486,7 +332,7 @@ onBeforeUnmount(() => {
 }
 
 .header-search:focus-within .header-search__icon {
-  color: var(--color-brand);
+  opacity: 0.65;
 }
 
 .header-search__clear {
@@ -549,102 +395,24 @@ onBeforeUnmount(() => {
   background: var(--color-control-hover);
 }
 
+.header-login__icon {
+  flex: none;
+  width: 21px;
+  height: 22px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  mix-blend-mode: multiply;
+}
+
 .header-login:active {
   transform: scale(0.985);
 }
 
 .header-login:focus-visible,
-.header-more__button:focus-visible {
+.header-address:focus-visible {
   outline: 3px solid rgba(255, 59, 92, 0.28);
   outline-offset: 2px;
-}
-
-.header-more {
-  position: relative;
-  flex: none;
-}
-
-.header-more__button {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  color: var(--color-text);
-  cursor: pointer;
-  background: var(--color-control);
-  border: 0;
-  border-radius: 50%;
-  transition:
-    background-color 0.18s ease,
-    transform 0.15s ease;
-}
-
-.header-more__button:hover {
-  background: var(--color-control-hover);
-}
-
-.header-more__button:active {
-  transform: scale(0.96);
-}
-
-.header-menu {
-  position: absolute;
-  top: calc(100% + 12px);
-  right: 0;
-  z-index: 20;
-  width: 238px;
-  padding: 8px;
-  background: var(--color-surface);
-  border-radius: 20px;
-  box-shadow:
-    0 18px 44px rgba(31, 32, 36, 0.16),
-    0 3px 10px rgba(31, 32, 36, 0.08);
-  transform-origin: top right;
-}
-
-.header-menu__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 12px;
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 12px;
-  transition: background-color 0.15s ease;
-}
-
-.header-menu__item:hover {
-  background: #f5f5f6;
-}
-
-.header-menu__item:focus-visible {
-  outline: 3px solid rgba(255, 59, 92, 0.28);
-  outline-offset: -1px;
-}
-
-.header-menu__item svg {
-  flex: none;
-  color: var(--color-brand);
-}
-
-.menu-enter-active,
-.menu-leave-active {
-  transition:
-    opacity 0.16s ease,
-    transform 0.18s ease;
-}
-
-.menu-enter-from,
-.menu-leave-to {
-  opacity: 0;
-  transform: translateY(-6px) scale(0.96);
 }
 
 .confetti {
@@ -795,7 +563,7 @@ onBeforeUnmount(() => {
   .app-header__panel {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'logo address actions'
+      'logo actions address'
       'search search search';
     row-gap: 12px;
     height: auto;
@@ -805,14 +573,6 @@ onBeforeUnmount(() => {
 
   .app-header__logo {
     font-size: clamp(22px, 2.8vw, 27px);
-  }
-
-  .header-address {
-    justify-self: start;
-  }
-
-  .header-address__text {
-    max-width: 150px;
   }
 
   .header-search {
@@ -830,9 +590,14 @@ onBeforeUnmount(() => {
     font-size: 16px;
   }
 
-  .header-more__button {
+  .header-address {
     width: 48px;
     height: 48px;
+  }
+
+  .header-address__icon {
+    width: 22px;
+    height: 22px;
   }
 }
 
@@ -844,16 +609,15 @@ onBeforeUnmount(() => {
   .app-header__panel {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'logo actions'
-      'search search'
-      'address address';
+      'address actions'
+      'search search';
     row-gap: 10px;
     padding: 12px;
     border-radius: 22px;
   }
 
   .app-header__logo {
-    font-size: clamp(18px, 5.5vw, 24px);
+    display: none;
   }
 
   .app-header__actions {
@@ -872,23 +636,38 @@ onBeforeUnmount(() => {
   }
 
   .header-address {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
     width: 100%;
-    max-width: none;
-    padding: 8px 12px 8px 10px;
+    min-width: 0;
+    height: 48px;
+    padding: 0 16px 0 14px;
     background: var(--color-control);
+    border-radius: 16px;
   }
 
   .header-address:hover {
     background: var(--color-control-hover);
   }
 
-  .header-address__text {
-    flex: 1;
-    max-width: none;
+  .header-address__icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
   }
 
-  .header-address__chevron {
-    margin-left: auto;
+  .header-address__label {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .confetti--arc-top,

@@ -105,6 +105,14 @@ svg {
   transition: color 0.18s ease;
 }
 
+.form-field__icon--image {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  transition: opacity 0.18s ease;
+}
+
 .form-field__input {
   width: 100%;
   height: 56px;
@@ -140,6 +148,10 @@ svg {
 
 .form-field__control:focus-within .form-field__icon {
   color: var(--color-brand);
+}
+
+.form-field__control:focus-within .form-field__icon--image {
+  opacity: 0.65;
 }
 
 .form-field__input:disabled {
