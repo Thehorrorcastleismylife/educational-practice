@@ -16,7 +16,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['select-category', 'select-subcategory', 'reset'])
+const emit = defineEmits(['select-category', 'select-subcategory'])
 
 const activeCategory = computed(
   () => props.categories.find((category) => category.id === props.activeCategoryId) ?? null,
@@ -31,14 +31,6 @@ function selectCategory(category) {
   <nav class="category-nav" aria-label="Категории товаров">
     <div class="category-nav__head">
       <span class="category-nav__title">Категории</span>
-      <button
-        v-if="activeCategoryId"
-        type="button"
-        class="category-nav__reset"
-        @click="emit('reset')"
-      >
-        Все категории
-      </button>
     </div>
 
     <ul class="category-nav__list">
@@ -115,28 +107,6 @@ function selectCategory(category) {
   font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.03em;
-}
-
-.category-nav__reset {
-  padding: 5px 10px;
-  color: var(--color-brand);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  background: rgba(255, 59, 92, 0.09);
-  border: 0;
-  border-radius: 10px;
-  transition: background-color 0.18s ease;
-}
-
-.category-nav__reset:hover {
-  background: rgba(255, 59, 92, 0.16);
-}
-
-.category-nav__reset:focus-visible {
-  outline: 3px solid rgba(255, 59, 92, 0.28);
-  outline-offset: 2px;
 }
 
 .category-nav__list {

@@ -1,28 +1,25 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AppHeader from '@/components/AppHeader.vue'
 import CategorySidebar from '@/components/catalog/CategorySidebar.vue'
 import PriceFilter from '@/components/catalog/PriceFilter.vue'
 import ProductCard from '@/components/catalog/ProductCard.vue'
 import CartSidebar from '@/components/catalog/CartSidebar.vue'
+import AddressPrompt from '@/components/catalog/AddressPrompt.vue'
 import ProductModal from '@/components/modals/ProductModal.vue'
 import AddressModal from '@/components/modals/AddressModal.vue'
 import AuthModal from '@/components/modals/AuthModal.vue'
 import { useShopStore } from '@/composables/useShopStore'
 import { fetchCatalog } from '@/services/fakeApi'
-import { PRICE_LIMITS, formatPrice } from '@/services/catalogData'
+import { PRICE_LIMITS } from '@/services/catalogData'
 
 const {
   state,
-  cartIsVisible,
-  cartCount,
-  cartTotal,
   hasAddress,
   getCartQuantity,
   addToCart,
   incrementCartItem,
   decrementCartItem,
-  openModal,
   closeModal,
   setAddress,
   setUserPhone,
@@ -39,7 +36,6 @@ const priceRange = ref({ min: PRICE_LIMITS.min, max: PRICE_LIMITS.max })
 
 const activeProduct = ref(null)
 const productModalOpen = ref(false)
-const isCartDismissed = ref(false)
 
 const activeCategory = computed(
   () => categories.value.find((category) => category.id === activeCategoryId.value) ?? null,
@@ -123,20 +119,6 @@ const isFilterActive = computed(
     priceRange.value.max < PRICE_LIMITS.max,
 )
 
-const showCart = computed(() => cartIsVisible.value && !isCartDismissed.value)
-
-watch(cartCount, () => {
-  if (cartIsVisible.value) {
-    isCartDismissed.value = false
-  }
-})
-
-watch(cartIsVisible, (visible) => {
-  if (!visible) {
-    isCartDismissed.value = false
-  }
-})
-
 onMounted(async () => {
   try {
     const response = await fetchCatalog()
@@ -189,15 +171,8 @@ function resetFilters() {
   setSearchQuery('')
 }
 
-function openAddressIfNeeded() {
-  if (!hasAddress.value) {
-    openModal('address')
-  }
-}
-
 function handleAddProduct(productId, quantity = 1) {
   addToCart(productId, quantity)
-  openAddressIfNeeded()
 }
 
 function handleOpenProduct(product) {
@@ -209,11 +184,9 @@ function handleCloseProduct() {
   productModalOpen.value = false
 }
 
-async function handleProductModalAdd({ productId, quantity }) {
+function handleProductModalAdd({ productId, quantity }) {
   addToCart(productId, quantity)
   productModalOpen.value = false
-  await nextTick()
-  openAddressIfNeeded()
 }
 
 function handleAddressSave(address) {
@@ -235,7 +208,7 @@ function handleAuthSubmit(phone) {
       <h1 class="visually-hidden">Вкусность Маркет — доставка продуктов</h1>
 
       <div class="catalog-shell">
-        <div class="catalog-layout" :class="{ 'catalog-layout--with-cart': showCart }">
+        <div class="catalog-layout">
           <aside class="catalog-sidebar">
             <CategorySidebar
               v-if="!isLoading"
@@ -244,7 +217,6 @@ function handleAuthSubmit(phone) {
               :active-subcategory-id="activeSubcategoryId"
               @select-category="selectCategory"
               @select-subcategory="selectSubcategory"
-              @reset="resetCategory"
             />
             <div v-else class="category-skeleton" aria-hidden="true">
               <span class="category-skeleton__title"></span>
@@ -402,46 +374,13 @@ function handleAuthSubmit(phone) {
             </div>
           </section>
 
-          <Transition name="cart-slide">
-            <aside v-if="showCart" class="catalog-cart">
-              <CartSidebar @close="isCartDismissed = true" />
-            </aside>
-          </Transition>
+          <aside class="catalog-cart">
+            <CartSidebar v-if="hasAddress" />
+            <AddressPrompt v-else />
+          </aside>
         </div>
       </div>
     </main>
-
-    <Transition name="fade">
-      <div
-        v-if="showCart"
-        class="cart-backdrop"
-        aria-hidden="true"
-        @click="isCartDismissed = true"
-      ></div>
-    </Transition>
-
-    <Transition name="fade">
-      <button
-        v-if="cartIsVisible && isCartDismissed"
-        type="button"
-        class="cart-fab"
-        @click="isCartDismissed = false"
-      >
-        <svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path
-            d="M2.5 3h2.2l1.6 9.1a1.5 1.5 0 0 0 1.5 1.2h6.9a1.5 1.5 0 0 0 1.5-1.2L17 6H5.3"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <circle cx="8" cy="16.5" r="1.3" fill="currentColor" />
-          <circle cx="14.5" cy="16.5" r="1.3" fill="currentColor" />
-        </svg>
-        <span>Корзина · {{ cartCount }}</span>
-        <strong>{{ formatPrice(cartTotal) }}</strong>
-      </button>
-    </Transition>
 
     <ProductModal
       :open="productModalOpen"
@@ -488,13 +427,9 @@ function handleAuthSubmit(phone) {
 
 .catalog-layout {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-columns: 252px minmax(0, 1fr) 380px;
   gap: 22px;
   align-items: start;
-}
-
-.catalog-layout--with-cart {
-  grid-template-columns: 252px minmax(0, 1fr) 380px;
 }
 
 .catalog-sidebar {
@@ -855,74 +790,12 @@ function handleAuthSubmit(phone) {
   }
 }
 
-.cart-backdrop {
-  display: none;
-}
-
-.cart-fab {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 55;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  height: 54px;
-  padding: 0 18px;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  background: var(--color-brand);
-  border: 0;
-  border-radius: 17px;
-  box-shadow: 0 12px 28px rgba(255, 59, 92, 0.34);
-}
-
-.cart-fab strong {
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.cart-fab:focus-visible {
-  outline: 3px solid rgba(255, 59, 92, 0.34);
-  outline-offset: 3px;
-}
-
-.cart-slide-enter-active,
-.cart-slide-leave-active {
-  transition:
-    opacity 0.2s ease,
-    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.cart-slide-enter-from,
-.cart-slide-leave-to {
-  opacity: 0;
-  transform: translateX(24px);
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.18s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
 @media (max-width: 1279px) {
   .catalog-shell {
     padding: 6px 18px 32px;
   }
 
   .catalog-layout {
-    grid-template-columns: 224px minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .catalog-layout--with-cart {
     grid-template-columns: 224px minmax(0, 1fr) 330px;
     gap: 16px;
   }
@@ -939,8 +812,7 @@ function handleAuthSubmit(phone) {
 }
 
 @media (max-width: 1023px) {
-  .catalog-layout,
-  .catalog-layout--with-cart {
+  .catalog-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
@@ -952,31 +824,13 @@ function handleAuthSubmit(phone) {
   }
 
   .catalog-cart {
-    position: fixed;
-    top: 12px;
-    right: 0;
-    bottom: 12px;
-    z-index: 60;
-    width: min(420px, calc(100vw - 28px));
+    position: static;
+    width: auto;
   }
 
   .catalog-cart :deep(.cart-panel) {
-    height: 100%;
+    height: auto;
     max-height: none;
-  }
-
-  .cart-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    display: block;
-    background: rgba(24, 25, 29, 0.44);
-    backdrop-filter: blur(2px);
-  }
-
-  .catalog-cart.cart-slide-enter-from,
-  .catalog-cart.cart-slide-leave-to {
-    transform: translateX(100%);
   }
 }
 
@@ -1034,17 +888,6 @@ function handleAuthSubmit(phone) {
     grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
     gap: 10px;
     margin-top: 14px;
-  }
-
-  .catalog-cart {
-    top: 8px;
-    bottom: 8px;
-    width: min(420px, calc(100vw - 20px));
-  }
-
-  .cart-fab {
-    right: 12px;
-    bottom: 12px;
   }
 }
 </style>

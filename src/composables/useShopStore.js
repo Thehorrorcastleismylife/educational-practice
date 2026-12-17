@@ -35,7 +35,6 @@ const cartTotal = computed(() =>
 
 const hasAddress = computed(() => state.address.trim().length > 0)
 const isAuthorized = computed(() => state.userPhone.trim().length > 0)
-const cartIsVisible = computed(() => hasAddress.value && cartDetails.value.length > 0)
 
 export function useShopStore() {
   function openModal(modalName) {
@@ -130,7 +129,6 @@ export function useShopStore() {
     cartTotal,
     hasAddress,
     isAuthorized,
-    cartIsVisible,
     openModal,
     closeModal,
     setAddress,

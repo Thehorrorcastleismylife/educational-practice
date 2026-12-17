@@ -4,8 +4,6 @@ import { useShopStore } from '@/composables/useShopStore'
 import { checkoutOrder } from '@/services/fakeApi'
 import { formatPrice } from '@/services/catalogData'
 
-const emit = defineEmits(['close'])
-
 const {
   state,
   cartDetails,
@@ -74,21 +72,6 @@ function finishOrder() {
             {{ cartCount }} {{ pluralizeItems(cartCount) }} · {{ formatPrice(cartTotal) }}
           </p>
         </div>
-        <button
-          type="button"
-          class="cart-panel__close"
-          aria-label="Свернуть корзину"
-          @click="emit('close')"
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <path
-              d="M2.5 2.5 11.5 11.5M11.5 2.5 2.5 11.5"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
       </header>
 
       <div class="cart-panel__address">
@@ -111,102 +94,122 @@ function finishOrder() {
         </button>
       </div>
 
-      <TransitionGroup name="cart-item" tag="ul" class="cart-panel__list">
-        <li
-          v-for="item in cartDetails"
-          :key="item.productId"
-          class="cart-item"
-        >
-          <img
-            :src="item.product.image"
-            :alt="item.product.name"
-            class="cart-item__image"
-          />
+      <div v-if="cartDetails.length === 0" class="cart-empty">
+        <div class="cart-empty__icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 20 20" fill="none">
+            <path
+              d="M2.5 3h2.2l1.6 9.1a1.5 1.5 0 0 0 1.5 1.2h6.9a1.5 1.5 0 0 0 1.5-1.2L17 6H5.3"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="8" cy="16.5" r="1.3" fill="currentColor" />
+            <circle cx="14.5" cy="16.5" r="1.3" fill="currentColor" />
+          </svg>
+        </div>
+        <h3 class="cart-empty__title">Корзина пока пуста</h3>
+        <p class="cart-empty__text">Добавьте товары из каталога — они появятся здесь.</p>
+      </div>
 
-          <div class="cart-item__body">
-            <div class="cart-item__top">
-              <span class="cart-item__name">{{ item.product.name }}</span>
-              <button
-                type="button"
-                class="cart-item__remove"
-                :aria-label="`Удалить из корзины: ${item.product.name}`"
-                @click="removeFromCart(item.productId)"
-              >
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                  <path
-                    d="M2 2l8 8M10 2l-8 8"
-                    stroke="currentColor"
-                    stroke-width="1.7"
-                    stroke-linecap="round"
-                  />
-                </svg>
-              </button>
-            </div>
+      <template v-else>
+        <TransitionGroup name="cart-item" tag="ul" class="cart-panel__list">
+          <li
+            v-for="item in cartDetails"
+            :key="item.productId"
+            class="cart-item"
+          >
+            <img
+              :src="item.product.image"
+              :alt="item.product.name"
+              class="cart-item__image"
+            />
 
-            <span class="cart-item__unit">{{ item.product.unit }}</span>
-
-            <div class="cart-item__bottom">
-              <div class="cart-item__stepper">
+            <div class="cart-item__body">
+              <div class="cart-item__top">
+                <span class="cart-item__name">{{ item.product.name }}</span>
                 <button
                   type="button"
-                  class="cart-item__stepper-button"
-                  :aria-label="`Уменьшить количество: ${item.product.name}`"
-                  @click="decrementCartItem(item.productId)"
+                  class="cart-item__remove"
+                  :aria-label="`Удалить из корзины: ${item.product.name}`"
+                  @click="removeFromCart(item.productId)"
                 >
-                  <svg width="11" height="2" viewBox="0 0 11 2" fill="none" aria-hidden="true">
-                    <path d="M1 1h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                  </svg>
-                </button>
-                <span class="cart-item__quantity">{{ item.quantity }}</span>
-                <button
-                  type="button"
-                  class="cart-item__stepper-button"
-                  :aria-label="`Увеличить количество: ${item.product.name}`"
-                  @click="incrementCartItem(item.productId)"
-                >
-                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                     <path
-                      d="M5.5 1v9M1 5.5h9"
+                      d="M2 2l8 8M10 2l-8 8"
                       stroke="currentColor"
-                      stroke-width="1.8"
+                      stroke-width="1.7"
                       stroke-linecap="round"
                     />
                   </svg>
                 </button>
               </div>
 
-              <span class="cart-item__price">{{ formatPrice(item.total) }}</span>
+              <span class="cart-item__unit">{{ item.product.unit }}</span>
+
+              <div class="cart-item__bottom">
+                <div class="cart-item__stepper">
+                  <button
+                    type="button"
+                    class="cart-item__stepper-button"
+                    :aria-label="`Уменьшить количество: ${item.product.name}`"
+                    @click="decrementCartItem(item.productId)"
+                  >
+                    <svg width="11" height="2" viewBox="0 0 11 2" fill="none" aria-hidden="true">
+                      <path d="M1 1h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                  </button>
+                  <span class="cart-item__quantity">{{ item.quantity }}</span>
+                  <button
+                    type="button"
+                    class="cart-item__stepper-button"
+                    :aria-label="`Увеличить количество: ${item.product.name}`"
+                    @click="incrementCartItem(item.productId)"
+                  >
+                    <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                      <path
+                        d="M5.5 1v9M1 5.5h9"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
+
+                <span class="cart-item__price">{{ formatPrice(item.total) }}</span>
+              </div>
             </div>
+          </li>
+        </TransitionGroup>
+
+        <footer class="cart-panel__footer">
+          <div class="cart-panel__summary-row">
+            <span>Товары ({{ cartCount }})</span>
+            <span>{{ formatPrice(cartTotal) }}</span>
           </div>
-        </li>
-      </TransitionGroup>
+          <div class="cart-panel__summary-row">
+            <span>Доставка</span>
+            <span class="cart-panel__free">Бесплатно</span>
+          </div>
+          <div class="cart-panel__total-row">
+            <span>Итого</span>
+            <span>{{ formatPrice(cartTotal) }}</span>
+          </div>
 
-      <footer class="cart-panel__footer">
-        <div class="cart-panel__summary-row">
-          <span>Товары ({{ cartCount }})</span>
-          <span>{{ formatPrice(cartTotal) }}</span>
-        </div>
-        <div class="cart-panel__summary-row">
-          <span>Доставка</span>
-          <span class="cart-panel__free">Бесплатно</span>
-        </div>
-        <div class="cart-panel__total-row">
-          <span>Итого</span>
-          <span>{{ formatPrice(cartTotal) }}</span>
-        </div>
-
-        <button
-          type="button"
-          class="primary-button cart-panel__continue"
-          :disabled="isCheckingOut"
-          @click="handleContinue"
-        >
-          {{ isCheckingOut ? 'Оформляем…' : 'Продолжить' }}
-        </button>
-        <p v-if="!isAuthorized" class="cart-panel__hint">
-          Для оформления заказа войдите по номеру телефона
-        </p>
-      </footer>
+          <button
+            type="button"
+            class="primary-button cart-panel__continue"
+            :disabled="isCheckingOut"
+            @click="handleContinue"
+          >
+            {{ isCheckingOut ? 'Оформляем…' : 'Продолжить' }}
+          </button>
+          <p v-if="!isAuthorized" class="cart-panel__hint">
+            Для оформления заказа войдите по номеру телефона
+          </p>
+        </footer>
+      </template>
     </template>
 
     <div v-else class="cart-success">
@@ -280,28 +283,6 @@ function finishOrder() {
   font-weight: 600;
 }
 
-.cart-panel__close {
-  display: none;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  color: #5d6068;
-  cursor: pointer;
-  background: var(--color-control);
-  border: 0;
-  border-radius: 50%;
-  transition:
-    color 0.18s ease,
-    background-color 0.18s ease;
-}
-
-.cart-panel__close:hover {
-  color: var(--color-text);
-  background: var(--color-control-hover);
-}
-
 .cart-panel__address {
   display: flex;
   align-items: center;
@@ -344,11 +325,46 @@ function finishOrder() {
   text-decoration: underline;
 }
 
-.cart-panel__address-change:focus-visible,
-.cart-panel__close:focus-visible {
+.cart-panel__address-change:focus-visible {
   outline: 3px solid rgba(255, 59, 92, 0.28);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+.cart-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 34px 12px;
+  text-align: center;
+}
+
+.cart-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  color: var(--color-brand);
+  background: rgba(255, 59, 92, 0.09);
+  border-radius: 50%;
+}
+
+.cart-empty__title {
+  margin: 15px 0 0;
+  color: var(--color-text);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.cart-empty__text {
+  margin: 7px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .cart-panel__list {
@@ -644,16 +660,5 @@ function finishOrder() {
 .cart-item-leave-active {
   position: absolute;
   width: calc(100% - 8px);
-}
-
-@media (max-width: 1023px) {
-  .cart-panel {
-    max-height: none;
-    border-radius: 26px 0 0 26px;
-  }
-
-  .cart-panel__close {
-    display: grid;
-  }
 }
 </style>
