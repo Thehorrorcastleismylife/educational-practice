@@ -156,6 +156,11 @@ function selectSubcategory(subcategoryId) {
   activeSubcategoryId.value = subcategoryId
 }
 
+function selectSubcategoryFromCategory(category, subcategory) {
+  activeCategoryId.value = category.id
+  activeSubcategoryId.value = subcategory.id
+}
+
 function resetCategory() {
   activeCategoryId.value = null
   activeSubcategoryId.value = null
@@ -172,10 +177,6 @@ function handleBack() {
 
 function formatProductCount(count) {
   return `${count} ${pluralize(count, ['товар', 'товара', 'товаров'])}`
-}
-
-function getCategoryProductCount(categoryId) {
-  return products.value.filter((product) => product.categoryId === categoryId).length
 }
 
 function getSubcategoryProductCount(subcategoryId) {
@@ -301,26 +302,35 @@ function handleAuthSubmit(phone) {
               </div>
             </div>
 
-            <div v-else-if="viewMode === 'categories'" class="taxonomy-grid">
-              <button
+            <div v-else-if="viewMode === 'categories'" class="category-sections">
+              <section
                 v-for="category in categories"
                 :key="category.id"
-                type="button"
-                class="taxonomy-card"
-                @click="selectCategory(category)"
+                class="category-section"
               >
-                <span class="taxonomy-card__media">
-                  <img
-                    :src="category.image"
-                    :alt="category.name"
-                    class="taxonomy-card__image"
-                  />
-                </span>
-                <span class="taxonomy-card__name">{{ category.name }}</span>
-                <span class="taxonomy-card__hint">
-                  {{ formatProductCount(getCategoryProductCount(category.id)) }}
-                </span>
-              </button>
+                <h3 class="category-section__title">{{ category.name }}</h3>
+                <div class="taxonomy-grid taxonomy-grid--nested">
+                  <button
+                    v-for="subcategory in category.subcategories"
+                    :key="subcategory.id"
+                    type="button"
+                    class="taxonomy-card"
+                    @click="selectSubcategoryFromCategory(category, subcategory)"
+                  >
+                    <span class="taxonomy-card__media">
+                      <img
+                        :src="category.image"
+                        :alt="subcategory.name"
+                        class="taxonomy-card__image"
+                      />
+                    </span>
+                    <span class="taxonomy-card__name">{{ subcategory.name }}</span>
+                    <span class="taxonomy-card__hint">
+                      {{ formatProductCount(getSubcategoryProductCount(subcategory.id)) }}
+                    </span>
+                  </button>
+                </div>
+              </section>
             </div>
 
             <div
@@ -608,11 +618,35 @@ function handleAuthSubmit(phone) {
   outline-offset: 2px;
 }
 
+.category-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-top: 18px;
+}
+
+.category-section {
+  min-width: 0;
+}
+
+.category-section__title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: clamp(19px, 1.6vw, 24px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
 .taxonomy-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 16px;
   margin-top: 18px;
+}
+
+.taxonomy-grid.taxonomy-grid--nested {
+  margin-top: 12px;
 }
 
 .taxonomy-card {
