@@ -1,36 +1,21 @@
 <script setup>
-import { ref } from 'vue'
+import { computed } from 'vue'
 import addressIcon from '@/assets/images/other/символ адреса.png'
 import accountIcon from '@/assets/images/other/символ аккаунта.png'
 import searchIcon from '@/assets/images/other/символ поиска лупа.png'
-import AddressModal from '@/components/modals/AddressModal.vue'
-import AuthModal from '@/components/modals/AuthModal.vue'
+import { useShopStore } from '@/composables/useShopStore'
 
-const searchQuery = ref('')
-const address = ref('')
-const userPhone = ref('')
-const activeModal = ref(null)
+const { state, openModal, setSearchQuery } = useShopStore()
 
-function openModal(modal) {
-  activeModal.value = modal
-}
-
-function closeModal() {
-  activeModal.value = null
-}
-
-function handleAddressSave(nextAddress) {
-  address.value = nextAddress
-  closeModal()
-}
-
-function handleAuthSubmit(phone) {
-  userPhone.value = phone
-  closeModal()
-}
+const searchQuery = computed({
+  get: () => state.searchQuery,
+  set: (value) => setSearchQuery(value),
+})
+const address = computed(() => state.address)
+const userPhone = computed(() => state.userPhone)
 
 function clearSearch() {
-  searchQuery.value = ''
+  setSearchQuery('')
 }
 </script>
 
@@ -106,19 +91,6 @@ function clearSearch() {
         <span class="header-address__label">{{ address || 'Укажите адрес' }}</span>
       </button>
     </div>
-
-    <AddressModal
-      :open="activeModal === 'address'"
-      :initial-address="address"
-      @close="closeModal"
-      @save="handleAddressSave"
-    />
-    <AuthModal
-      :open="activeModal === 'auth'"
-      :initial-phone="userPhone"
-      @close="closeModal"
-      @submit="handleAuthSubmit"
-    />
   </header>
 </template>
 

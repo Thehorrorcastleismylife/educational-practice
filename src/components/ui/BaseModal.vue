@@ -14,6 +14,14 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  size: {
+    type: String,
+    default: 'default',
+  },
+  hideHeader: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['close'])
@@ -102,9 +110,11 @@ onBeforeUnmount(() => {
         <section
           ref="dialogRef"
           class="modal__dialog"
+          :class="{ 'modal__dialog--wide': size === 'wide' }"
           role="dialog"
           aria-modal="true"
-          :aria-labelledby="titleId"
+          :aria-label="hideHeader ? title : undefined"
+          :aria-labelledby="hideHeader ? undefined : titleId"
           :aria-describedby="description ? descriptionId : undefined"
           tabindex="-1"
         >
@@ -119,7 +129,7 @@ onBeforeUnmount(() => {
             </svg>
           </button>
 
-          <header class="modal__header">
+          <header v-if="!hideHeader" class="modal__header">
             <h2 :id="titleId" class="modal__title">{{ title }}</h2>
             <p v-if="description" :id="descriptionId" class="modal__description">
               {{ description }}
@@ -156,6 +166,20 @@ onBeforeUnmount(() => {
   border-radius: 28px;
   outline: none;
   box-shadow: 0 24px 64px rgba(20, 21, 25, 0.24);
+}
+
+.modal__dialog--wide {
+  width: min(100%, 920px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.modal__dialog--wide .modal__close {
+  top: 18px;
+  right: 18px;
+  z-index: 3;
+  background: rgba(242, 242, 243, 0.92);
+  backdrop-filter: blur(6px);
 }
 
 .modal__close {
@@ -241,6 +265,16 @@ onBeforeUnmount(() => {
   .modal__dialog {
     padding: 30px 20px 22px;
     border-radius: 26px;
+  }
+
+  .modal__dialog--wide {
+    padding: 0;
+    overflow-y: auto;
+  }
+
+  .modal__dialog--wide .modal__close {
+    top: 12px;
+    right: 12px;
   }
 
   .modal__close {
