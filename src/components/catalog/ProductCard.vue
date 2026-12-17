@@ -101,7 +101,6 @@ const emit = defineEmits(['open', 'add', 'increment', 'decrement'])
   padding: 10px;
   background: var(--color-surface);
   border-radius: 22px;
-  box-shadow: 0 2px 10px rgba(31, 32, 36, 0.03);
   transition:
     box-shadow 0.2s ease,
     transform 0.2s ease;

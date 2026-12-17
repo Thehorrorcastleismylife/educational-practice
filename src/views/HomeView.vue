@@ -52,11 +52,29 @@ const activeSubcategory = computed(
     ) ?? null,
 )
 
+function pluralize(count, forms) {
+  const mod10 = count % 10
+  const mod100 = count % 100
+
+  if (mod10 === 1 && mod100 !== 11) return forms[0]
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1]
+  return forms[2]
+}
+
+const hasSearch = computed(() => Boolean(state.searchQuery.trim()))
+
+const viewMode = computed(() => {
+  if (hasSearch.value) return 'products'
+  if (!activeCategoryId.value) return 'categories'
+  if (!activeSubcategoryId.value) return 'subcategories'
+  return 'products'
+})
+
 const catalogTitle = computed(() => {
-  if (state.searchQuery.trim()) return 'Результаты поиска'
-  if (activeSubcategory.value) return activeSubcategory.value.name
-  if (activeCategory.value) return activeCategory.value.name
-  return 'Все товары'
+  if (hasSearch.value) return 'Результаты поиска'
+  if (viewMode.value === 'categories') return 'Категории'
+  if (viewMode.value === 'subcategories') return activeCategory.value?.name ?? 'Категории'
+  return activeSubcategory.value?.name ?? activeCategory.value?.name ?? 'Все товары'
 })
 
 const filteredProducts = computed(() => {
@@ -75,22 +93,32 @@ const filteredProducts = computed(() => {
   })
 })
 
-const productsCountLabel = computed(() => {
-  const count = filteredProducts.value.length
-  const mod10 = count % 10
-  const mod100 = count % 100
+const productsCountLabel = computed(
+  () => formatProductCount(filteredProducts.value.length),
+)
 
-  let word = 'товаров'
-  if (mod10 === 1 && mod100 !== 11) word = 'товар'
-  else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) word = 'товара'
+const catalogCountLabel = computed(() => {
+  if (viewMode.value === 'categories') {
+    const count = categories.value.length
+    return `${count} ${pluralize(count, ['категория', 'категории', 'категорий'])}`
+  }
 
-  return `${count} ${word}`
+  if (viewMode.value === 'subcategories') {
+    const count = activeCategory.value?.subcategories.length ?? 0
+    return `${count} ${pluralize(count, ['подкатегория', 'подкатегории', 'подкатегорий'])}`
+  }
+
+  return productsCountLabel.value
 })
+
+const backLabel = computed(() =>
+  activeSubcategoryId.value ? 'К подкатегориям' : 'Все категории',
+)
 
 const isFilterActive = computed(
   () =>
     Boolean(activeCategoryId.value) ||
-    Boolean(state.searchQuery.trim()) ||
+    hasSearch.value ||
     priceRange.value.min > PRICE_LIMITS.min ||
     priceRange.value.max < PRICE_LIMITS.max,
 )
@@ -121,7 +149,7 @@ onMounted(async () => {
 
 function selectCategory(category) {
   activeCategoryId.value = category.id
-  activeSubcategoryId.value = category.subcategories[0]?.id ?? null
+  activeSubcategoryId.value = null
 }
 
 function selectSubcategory(subcategoryId) {
@@ -131,6 +159,27 @@ function selectSubcategory(subcategoryId) {
 function resetCategory() {
   activeCategoryId.value = null
   activeSubcategoryId.value = null
+}
+
+function handleBack() {
+  if (activeSubcategoryId.value) {
+    activeSubcategoryId.value = null
+    return
+  }
+
+  resetCategory()
+}
+
+function formatProductCount(count) {
+  return `${count} ${pluralize(count, ['товар', 'товара', 'товаров'])}`
+}
+
+function getCategoryProductCount(categoryId) {
+  return products.value.filter((product) => product.categoryId === categoryId).length
+}
+
+function getSubcategoryProductCount(subcategoryId) {
+  return products.value.filter((product) => product.subcategoryId === subcategoryId).length
 }
 
 function resetFilters() {
@@ -205,18 +254,35 @@ function handleAuthSubmit(phone) {
           <section class="catalog-main" aria-labelledby="catalog-title">
             <div class="catalog-main__head">
               <div class="catalog-main__heading">
+                <button
+                  v-if="viewMode !== 'categories' && !hasSearch"
+                  type="button"
+                  class="catalog-main__back"
+                  @click="handleBack"
+                >
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                    <path
+                      d="M8.5 2.5 4 7l4.5 4.5"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  {{ backLabel }}
+                </button>
                 <span
-                  v-if="activeCategory && !state.searchQuery.trim()"
+                  v-if="activeCategory && viewMode === 'products' && !hasSearch"
                   class="catalog-main__eyebrow"
                 >
                   {{ activeCategory.name }}
                 </span>
                 <h2 id="catalog-title" class="catalog-main__title">{{ catalogTitle }}</h2>
-                <p class="catalog-main__count">{{ productsCountLabel }}</p>
+                <p class="catalog-main__count">{{ catalogCountLabel }}</p>
               </div>
             </div>
 
-            <div class="catalog-toolbar">
+            <div v-if="viewMode === 'products'" class="catalog-toolbar">
               <PriceFilter v-model="priceRange" :limits="PRICE_LIMITS" />
               <button
                 v-if="isFilterActive"
@@ -228,16 +294,64 @@ function handleAuthSubmit(phone) {
               </button>
             </div>
 
-            <div v-if="isLoading" class="product-grid" aria-hidden="true">
-              <div v-for="n in 10" :key="n" class="product-skeleton">
-                <div class="product-skeleton__image"></div>
-                <div class="product-skeleton__line product-skeleton__line--short"></div>
-                <div class="product-skeleton__line"></div>
-                <div class="product-skeleton__line product-skeleton__line--medium"></div>
+            <div v-if="isLoading" class="taxonomy-grid" aria-hidden="true">
+              <div v-for="n in 10" :key="n" class="taxonomy-skeleton">
+                <div class="taxonomy-skeleton__image"></div>
+                <div class="taxonomy-skeleton__line"></div>
               </div>
             </div>
 
-            <div v-else-if="filteredProducts.length > 0" class="product-grid">
+            <div v-else-if="viewMode === 'categories'" class="taxonomy-grid">
+              <button
+                v-for="category in categories"
+                :key="category.id"
+                type="button"
+                class="taxonomy-card"
+                @click="selectCategory(category)"
+              >
+                <span class="taxonomy-card__media">
+                  <img
+                    :src="category.image"
+                    :alt="category.name"
+                    class="taxonomy-card__image"
+                  />
+                </span>
+                <span class="taxonomy-card__name">{{ category.name }}</span>
+                <span class="taxonomy-card__hint">
+                  {{ formatProductCount(getCategoryProductCount(category.id)) }}
+                </span>
+              </button>
+            </div>
+
+            <div
+              v-else-if="viewMode === 'subcategories' && activeCategory"
+              class="taxonomy-grid"
+            >
+              <button
+                v-for="subcategory in activeCategory.subcategories"
+                :key="subcategory.id"
+                type="button"
+                class="taxonomy-card"
+                @click="selectSubcategory(subcategory.id)"
+              >
+                <span class="taxonomy-card__media">
+                  <img
+                    :src="activeCategory.image"
+                    :alt="subcategory.name"
+                    class="taxonomy-card__image"
+                  />
+                </span>
+                <span class="taxonomy-card__name">{{ subcategory.name }}</span>
+                <span class="taxonomy-card__hint">
+                  {{ formatProductCount(getSubcategoryProductCount(subcategory.id)) }}
+                </span>
+              </button>
+            </div>
+
+            <div
+              v-else-if="viewMode === 'products' && filteredProducts.length > 0"
+              class="product-grid"
+            >
               <ProductCard
                 v-for="product in filteredProducts"
                 :key="product.id"
@@ -386,6 +500,10 @@ function handleAuthSubmit(phone) {
 
 .catalog-main {
   min-width: 0;
+  padding: 24px 24px 28px;
+  background: var(--color-surface);
+  border-radius: 26px;
+  box-shadow: 0 3px 16px rgba(31, 32, 36, 0.04);
 }
 
 .catalog-main__head {
@@ -393,11 +511,43 @@ function handleAuthSubmit(phone) {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  padding: 6px 2px 0;
+  padding: 0 2px;
 }
 
 .catalog-main__heading {
   min-width: 0;
+}
+
+.catalog-main__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 8px;
+  margin: 0 0 10px -8px;
+  color: #6a6d75;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.catalog-main__back:hover {
+  color: var(--color-brand);
+  background: rgba(255, 59, 92, 0.07);
+}
+
+.catalog-main__back:focus-visible {
+  outline: 3px solid rgba(255, 59, 92, 0.28);
+  outline-offset: 2px;
+}
+
+.catalog-main__back svg {
+  flex: none;
 }
 
 .catalog-main__eyebrow {
@@ -458,6 +608,78 @@ function handleAuthSubmit(phone) {
   outline-offset: 2px;
 }
 
+.taxonomy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.taxonomy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 13px;
+  text-align: left;
+  cursor: pointer;
+  background: #f7f7f8;
+  border: 0;
+  border-radius: 20px;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.taxonomy-card:hover {
+  background: #f2f2f4;
+  box-shadow: 0 12px 26px rgba(31, 32, 36, 0.09);
+  transform: translateY(-2px);
+}
+
+.taxonomy-card:focus-visible {
+  outline: 3px solid rgba(255, 59, 92, 0.32);
+  outline-offset: 2px;
+}
+
+.taxonomy-card__media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--color-surface);
+  border-radius: 14px;
+}
+
+.taxonomy-card__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  transition: transform 0.25s ease;
+}
+
+.taxonomy-card:hover .taxonomy-card__image {
+  transform: scale(1.035);
+}
+
+.taxonomy-card__name {
+  padding: 4px 2px 0;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.taxonomy-card__hint {
+  padding: 0 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
@@ -482,7 +704,7 @@ function handleAuthSubmit(phone) {
   padding: 58px 24px;
   margin-top: 18px;
   text-align: center;
-  background: var(--color-surface);
+  background: #f7f7f8;
   border-radius: 24px;
 }
 
@@ -563,38 +785,30 @@ function handleAuthSubmit(phone) {
   border-radius: 13px;
 }
 
-.product-skeleton {
-  padding: 10px;
-  background: var(--color-surface);
-  border-radius: 22px;
+.taxonomy-skeleton {
+  padding: 10px 10px 13px;
+  background: #f7f7f8;
+  border-radius: 20px;
 }
 
-.product-skeleton__image,
-.product-skeleton__line {
-  background: linear-gradient(90deg, #f1f1f3 25%, #e6e6e9 37%, #f1f1f3 63%);
+.taxonomy-skeleton__image,
+.taxonomy-skeleton__line {
+  background: linear-gradient(90deg, #ebebee 25%, #e1e1e5 37%, #ebebee 63%);
   background-size: 400% 100%;
   animation: shimmer 1.3s ease infinite;
 }
 
-.product-skeleton__image {
+.taxonomy-skeleton__image {
   width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: 16px;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
 }
 
-.product-skeleton__line {
-  height: 12px;
+.taxonomy-skeleton__line {
+  width: 64%;
+  height: 14px;
   margin-top: 10px;
   border-radius: 6px;
-}
-
-.product-skeleton__line--short {
-  width: 42%;
-  height: 16px;
-}
-
-.product-skeleton__line--medium {
-  width: 68%;
 }
 
 @keyframes shimmer {
@@ -679,6 +893,11 @@ function handleAuthSubmit(phone) {
     gap: 16px;
   }
 
+  .taxonomy-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+  }
+
   .product-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 14px;
@@ -732,8 +951,13 @@ function handleAuthSubmit(phone) {
     padding: 2px 12px 28px;
   }
 
+  .catalog-main {
+    padding: 16px 14px 18px;
+    border-radius: 22px;
+  }
+
   .catalog-main__head {
-    padding: 4px 2px 0;
+    padding: 0 2px;
   }
 
   .catalog-main__title {
@@ -742,6 +966,34 @@ function handleAuthSubmit(phone) {
 
   .catalog-toolbar {
     margin-top: 12px;
+  }
+
+  .taxonomy-grid {
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .taxonomy-card {
+    padding: 8px 8px 11px;
+    border-radius: 17px;
+  }
+
+  .taxonomy-card__media {
+    border-radius: 12px;
+  }
+
+  .taxonomy-card__name {
+    font-size: 14px;
+  }
+
+  .taxonomy-skeleton {
+    padding: 8px 8px 11px;
+    border-radius: 17px;
+  }
+
+  .taxonomy-skeleton__image {
+    border-radius: 12px;
   }
 
   .product-grid {

@@ -37,7 +37,7 @@ function selectCategory(category) {
         class="category-nav__reset"
         @click="emit('reset')"
       >
-        Все товары
+        Все категории
       </button>
     </div>
 
