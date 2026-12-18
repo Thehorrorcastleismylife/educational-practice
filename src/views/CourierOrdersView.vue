@@ -71,9 +71,9 @@ async function confirmAction() {
     <div class="courier-shell">
       <header class="courier-header">
         <div class="courier-topbar">
-          <a class="courier-logo" href="/" aria-label="Вкусность Маркет — на главную">
+          <RouterLink class="courier-logo" to="/" aria-label="Вкусность Маркет — на главную">
             Вкусность маркет
-          </a>
+          </RouterLink>
           <span class="courier-topbar__badge">Панель курьера</span>
         </div>
 

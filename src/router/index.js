@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import ProfileView from '@/views/ProfileView.vue'
+import CourierOrdersView from '@/views/CourierOrdersView.vue'
 import { useShopStore } from '@/composables/useShopStore'
 
 const router = createRouter({
@@ -16,6 +17,12 @@ const router = createRouter({
       name: 'profile',
       component: ProfileView,
       meta: { requiresAuth: true },
+    },
+    {
+      path: '/courier',
+      name: 'courier-orders',
+      alias: '/orders',
+      component: CourierOrdersView,
     },
     {
       path: '/:pathMatch(.*)*',
