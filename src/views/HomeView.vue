@@ -33,6 +33,7 @@ const router = useRouter()
 const categories = ref([])
 const products = ref([])
 const isLoading = ref(true)
+const loadError = ref('')
 
 const activeCategoryId = ref(null)
 const activeSubcategoryId = ref(null)
@@ -123,19 +124,28 @@ const isFilterActive = computed(
     priceRange.value.max < PRICE_LIMITS.max,
 )
 
+async function loadCatalog() {
+  isLoading.value = true
+  loadError.value = ''
+
+  try {
+    const response = await fetchCatalog()
+    categories.value = response.categories ?? []
+    products.value = response.products ?? []
+  } catch {
+    loadError.value = 'Не удалось загрузить каталог. Проверьте соединение и попробуйте ещё раз.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
 onMounted(async () => {
   if (route.query.auth === '1') {
     openModal('auth')
     router.replace({ name: 'home' })
   }
 
-  try {
-    const response = await fetchCatalog()
-    categories.value = response.categories
-    products.value = response.products
-  } finally {
-    isLoading.value = false
-  }
+  await loadCatalog()
 })
 
 function selectCategory(category) {
@@ -276,7 +286,16 @@ function handleAuthSubmit() {
               </button>
             </div>
 
-            <div v-if="isLoading" class="taxonomy-grid" aria-hidden="true">
+            <div v-if="loadError" class="catalog-error" role="alert">
+              <div class="catalog-error__icon" aria-hidden="true">!</div>
+              <h3 class="catalog-error__title">Каталог недоступен</h3>
+              <p class="catalog-error__text">{{ loadError }}</p>
+              <button type="button" class="primary-button catalog-error__button" @click="loadCatalog">
+                Повторить загрузку
+              </button>
+            </div>
+
+            <div v-else-if="isLoading" class="taxonomy-grid" aria-hidden="true">
               <div v-for="n in 10" :key="n" class="taxonomy-skeleton">
                 <div class="taxonomy-skeleton__image"></div>
                 <div class="taxonomy-skeleton__line"></div>
@@ -673,6 +692,52 @@ function handleAuthSubmit() {
 
 .catalog-cart :deep(.cart-panel) {
   max-height: calc(100vh - 32px);
+}
+
+.catalog-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 58px 24px;
+  margin-top: 18px;
+  text-align: center;
+  background: #f7f7f8;
+  border-radius: 24px;
+}
+
+.catalog-error__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: var(--color-brand);
+  font-size: 28px;
+  font-weight: 900;
+  background: rgba(255, 59, 92, 0.09);
+  border-radius: 50%;
+}
+
+.catalog-error__title {
+  margin: 16px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.catalog-error__text {
+  max-width: 380px;
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.catalog-error__button {
+  margin-top: 18px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
 }
 
 .catalog-empty {
