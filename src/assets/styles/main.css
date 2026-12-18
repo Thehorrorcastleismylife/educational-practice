@@ -196,3 +196,15 @@ svg {
   box-shadow: none;
   opacity: 0.72;
 }
+
+.form-field__error {
+  color: #c02648;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.form-field__input--error {
+  background: rgba(255, 59, 92, 0.06);
+  border-color: rgba(255, 59, 92, 0.55);
+}
