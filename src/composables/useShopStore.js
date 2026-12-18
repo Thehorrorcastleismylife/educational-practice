@@ -1,13 +1,48 @@
 import { computed, reactive } from 'vue'
 import { getProductById } from '@/services/catalogData'
+import { fetchCurrentUser, signIn, signUp } from '@/services/fakeApi'
+
+const TOKEN_STORAGE_KEY = 'vkusnost_auth_token'
+const EMAIL_STORAGE_KEY = 'vkusnost_auth_email'
+
+function readStoredValue(key) {
+  if (typeof window === 'undefined') return ''
+
+  try {
+    return window.localStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function writeStoredValue(key, value) {
+  if (typeof window === 'undefined') return
+
+  try {
+    if (value) {
+      window.localStorage.setItem(key, value)
+    } else {
+      window.localStorage.removeItem(key)
+    }
+  } catch {
+    // Хранилище может быть недоступно в приватном режиме — не мешаем работе интерфейса.
+  }
+}
+
+const initialToken = readStoredValue(TOKEN_STORAGE_KEY)
+const initialEmail = readStoredValue(EMAIL_STORAGE_KEY)
 
 const state = reactive({
   address: '',
-  userPhone: '',
+  userEmail: initialEmail,
+  token: initialToken,
+  user: null,
   cartItems: [],
   searchQuery: '',
   activeModal: null,
 })
+
+let userRequest = null
 
 const cartDetails = computed(() =>
   state.cartItems
@@ -34,7 +69,50 @@ const cartTotal = computed(() =>
 )
 
 const hasAddress = computed(() => state.address.trim().length > 0)
-const isAuthorized = computed(() => state.userPhone.trim().length > 0)
+const isAuthorized = computed(() => Boolean(state.token))
+const currentUser = computed(() => state.user)
+
+function persistSession(token, email) {
+  state.token = token
+  state.userEmail = email
+  writeStoredValue(TOKEN_STORAGE_KEY, token)
+  writeStoredValue(EMAIL_STORAGE_KEY, email)
+}
+
+function clearSession() {
+  state.token = ''
+  state.userEmail = ''
+  state.user = null
+  writeStoredValue(TOKEN_STORAGE_KEY, '')
+  writeStoredValue(EMAIL_STORAGE_KEY, '')
+}
+
+async function fetchUserProfile({ force = false } = {}) {
+  if (!state.token) return null
+  if (state.user && !force) return state.user
+  if (userRequest) return userRequest
+
+  userRequest = fetchCurrentUser({ email: state.userEmail })
+    .then((response) => {
+      state.user = response.user
+      return response.user
+    })
+    .finally(() => {
+      userRequest = null
+    })
+
+  return userRequest
+}
+
+async function authorize({ mode, email, password }) {
+  const payload = { email: email.trim(), password }
+  const response = mode === 'register' ? await signUp(payload) : await signIn(payload)
+
+  persistSession(response.token, email.trim())
+  state.user = response.user
+
+  return response.user
+}
 
 export function useShopStore() {
   function openModal(modalName) {
@@ -47,10 +125,6 @@ export function useShopStore() {
 
   function setAddress(address) {
     state.address = address
-  }
-
-  function setUserPhone(phone) {
-    state.userPhone = phone
   }
 
   function setSearchQuery(query) {
@@ -129,10 +203,10 @@ export function useShopStore() {
     cartTotal,
     hasAddress,
     isAuthorized,
+    currentUser,
     openModal,
     closeModal,
     setAddress,
-    setUserPhone,
     setSearchQuery,
     getCartQuantity,
     addToCart,
@@ -141,5 +215,8 @@ export function useShopStore() {
     decrementCartItem,
     removeFromCart,
     clearCart,
+    authorize,
+    fetchUserProfile,
+    clearSession,
   }
 }
