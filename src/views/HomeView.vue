@@ -6,7 +6,6 @@ import CategorySidebar from '@/components/catalog/CategorySidebar.vue'
 import PriceFilter from '@/components/catalog/PriceFilter.vue'
 import ProductCard from '@/components/catalog/ProductCard.vue'
 import CartSidebar from '@/components/catalog/CartSidebar.vue'
-import AddressPrompt from '@/components/catalog/AddressPrompt.vue'
 import ProductModal from '@/components/modals/ProductModal.vue'
 import AddressModal from '@/components/modals/AddressModal.vue'
 import AuthModal from '@/components/modals/AuthModal.vue'
@@ -16,12 +15,12 @@ import { PRICE_LIMITS } from '@/services/catalogData'
 
 const {
   state,
-  hasAddress,
   getCartQuantity,
   addToCart,
   incrementCartItem,
   decrementCartItem,
   openModal,
+  openAuth,
   closeModal,
   setAddress,
   setSearchQuery,
@@ -141,7 +140,7 @@ async function loadCatalog() {
 
 onMounted(async () => {
   if (route.query.auth === '1') {
-    openModal('auth')
+    openAuth('login')
     router.replace({ name: 'home' })
   }
 
@@ -403,8 +402,7 @@ function handleAuthSubmit() {
           </section>
 
           <aside class="catalog-cart">
-            <CartSidebar v-if="hasAddress" />
-            <AddressPrompt v-else />
+            <CartSidebar />
           </aside>
         </div>
       </div>

@@ -21,11 +21,11 @@ const statCards = computed(() => {
       to: { name: 'admin-orders', query: { status: 'new' } },
     },
     {
-      key: 'processing',
+      key: 'in-progress',
       label: 'В работе',
-      value: stats.value.processing,
+      value: stats.value.inProgress,
       tone: 'warning',
-      hint: 'Собираются на складе',
+      hint: 'Собираются и доставляются',
       to: { name: 'admin-orders', query: { status: 'processing' } },
     },
     {

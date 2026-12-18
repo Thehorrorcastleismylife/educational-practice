@@ -29,9 +29,7 @@ const orderResult = ref(null)
 watch(
   () => state.address,
   (value) => {
-    if (!deliveryAddress.value) {
-      deliveryAddress.value = value || ''
-    }
+    deliveryAddress.value = value || ''
   },
 )
 
@@ -289,6 +287,12 @@ function finishOrder() {
         <span>Номер заказа</span>
         <strong>{{ orderResult.orderId }}</strong>
       </div>
+      <ul v-if="orderResult.order.items?.length" class="cart-success__items">
+        <li v-for="item in orderResult.order.items" :key="item.id">
+          <span>{{ item.name }}</span>
+          <strong>{{ item.quantity }} × {{ formatPrice(item.price) }}</strong>
+        </li>
+      </ul>
       <div class="cart-success__number">
         <span>Статус</span>
         <strong>{{ getOrderStatusLabel(orderResult.order.status) }}</strong>
@@ -749,6 +753,38 @@ function finishOrder() {
 }
 
 .cart-success__number,
+.cart-success__items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  margin: 10px 0 0;
+  list-style: none;
+  text-align: left;
+  background: #f7f7f8;
+  border-radius: 14px;
+}
+
+.cart-success__items li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  color: #666970;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.cart-success__items strong {
+  flex: none;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .cart-success__total {
   display: flex;
   align-items: center;

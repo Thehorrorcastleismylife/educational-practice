@@ -519,6 +519,8 @@ export function fetchAdminStats() {
     }
   }
 
+  stats.inProgress = stats.processing + stats.delivering
+
   return fakeResponse({ stats }, 350)
 }
 

@@ -3,7 +3,6 @@ import { getProductById } from '@/services/catalogData'
 import { fetchCurrentUser, signIn, signUp } from '@/services/fakeApi'
 
 const TOKEN_STORAGE_KEY = 'vkusnost_auth_token'
-const EMAIL_STORAGE_KEY = 'vkusnost_auth_email'
 
 function readStoredValue(key) {
   if (typeof window === 'undefined') return ''
@@ -30,11 +29,10 @@ function writeStoredValue(key, value) {
 }
 
 const initialToken = readStoredValue(TOKEN_STORAGE_KEY)
-const initialEmail = readStoredValue(EMAIL_STORAGE_KEY)
 
 const state = reactive({
   address: '',
-  userEmail: initialEmail,
+  userEmail: '',
   token: initialToken,
   user: null,
   cartItems: [],
@@ -73,11 +71,9 @@ const hasAddress = computed(() => state.address.trim().length > 0)
 const isAuthorized = computed(() => Boolean(state.token))
 const currentUser = computed(() => state.user)
 
-function persistSession(token, email) {
+function persistSession(token) {
   state.token = token
-  state.userEmail = email
   writeStoredValue(TOKEN_STORAGE_KEY, token)
-  writeStoredValue(EMAIL_STORAGE_KEY, email)
 }
 
 function clearSession() {
@@ -85,7 +81,6 @@ function clearSession() {
   state.userEmail = ''
   state.user = null
   writeStoredValue(TOKEN_STORAGE_KEY, '')
-  writeStoredValue(EMAIL_STORAGE_KEY, '')
 }
 
 async function fetchUserProfile({ force = false } = {}) {
@@ -109,7 +104,8 @@ async function authorize({ mode, email, password }) {
   const payload = { email: email.trim(), password }
   const response = mode === 'register' ? await signUp(payload) : await signIn(payload)
 
-  persistSession(response.token, email.trim())
+  state.userEmail = email.trim()
+  persistSession(response.token)
   state.user = response.user
 
   return response.user
