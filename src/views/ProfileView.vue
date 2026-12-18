@@ -1,18 +1,50 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import backArrowIcon from '@/assets/images/other/profile-back-arrow.png'
+import OrderDetailsModal from '@/components/modals/OrderDetailsModal.vue'
 import { useShopStore } from '@/composables/useShopStore'
 import { formatPrice } from '@/services/catalogData'
-import { fetchUsers } from '@/services/fakeApi'
+import {
+  ORDER_STATUS_OPTIONS,
+  getOrderStatusLabel,
+  getOrderStatusTone,
+} from '@/constants/orderStatuses'
 
-const { state } = useShopStore()
+const { state, fetchUserProfile, clearSession } = useShopStore()
+const router = useRouter()
 
 const user = ref(null)
 const isLoading = ref(true)
 const loadError = ref('')
+const statusFilter = ref('all')
+const activeOrder = ref(null)
 
 const orders = computed(() => user.value?.orders ?? [])
+
+const statusCounts = computed(() => {
+  const counts = { all: orders.value.length }
+
+  for (const option of ORDER_STATUS_OPTIONS) {
+    counts[option.value] = orders.value.filter((order) => order.status === option.value).length
+  }
+
+  return counts
+})
+
+const filterOptions = computed(() => [
+  { value: 'all', label: 'Все', count: statusCounts.value.all },
+  ...ORDER_STATUS_OPTIONS.map((option) => ({
+    value: option.value,
+    label: option.label,
+    count: statusCounts.value[option.value] ?? 0,
+  })),
+])
+
+const filteredOrders = computed(() => {
+  if (statusFilter.value === 'all') return orders.value
+  return orders.value.filter((order) => order.status === statusFilter.value)
+})
 
 const initials = computed(() => {
   const name = user.value?.name?.trim()
@@ -28,7 +60,6 @@ const initials = computed(() => {
 
 const ordersCountLabel = computed(() => {
   const count = orders.value.length
-
   return `${count} ${pluralize(count, ['заказ', 'заказа', 'заказов'])}`
 })
 
@@ -41,18 +72,33 @@ function pluralize(count, forms) {
   return forms[2]
 }
 
-onMounted(async () => {
-  try {
-    const response = await fetchUsers(state.userPhone)
-    const users = Array.isArray(response.users) ? response.users : []
+async function loadProfile() {
+  isLoading.value = true
+  loadError.value = ''
 
-    user.value = users.find((item) => item.phone === state.userPhone) ?? users[0] ?? null
+  try {
+    user.value = await fetchUserProfile({ force: true })
   } catch {
     loadError.value = 'Не удалось загрузить профиль. Попробуйте обновить страницу.'
   } finally {
     isLoading.value = false
   }
-})
+}
+
+function openOrder(order) {
+  activeOrder.value = order
+}
+
+function closeOrder() {
+  activeOrder.value = null
+}
+
+function logout() {
+  clearSession()
+  router.push({ name: 'home' })
+}
+
+onMounted(loadProfile)
 </script>
 
 <template>
@@ -63,12 +109,7 @@ onMounted(async () => {
       aria-label="Вернуться на главную страницу"
       title="Вернуться на главную"
     >
-      <img
-        :src="backArrowIcon"
-        class="profile-view__back-icon"
-        alt=""
-        aria-hidden="true"
-      />
+      <img :src="backArrowIcon" class="profile-view__back-icon" alt="" aria-hidden="true" />
     </RouterLink>
 
     <section class="profile-card" aria-label="Профиль пользователя">
@@ -90,6 +131,9 @@ onMounted(async () => {
         <div class="profile-error__icon" aria-hidden="true">!</div>
         <h1 class="profile-error__title">Профиль недоступен</h1>
         <p class="profile-error__text">{{ loadError }}</p>
+        <button type="button" class="primary-button profile-error__retry" @click="loadProfile">
+          Повторить
+        </button>
       </div>
 
       <template v-else-if="user">
@@ -98,6 +142,7 @@ onMounted(async () => {
           <div class="profile-head__body">
             <p class="profile-head__eyebrow">Личный кабинет</p>
             <h1 class="profile-head__name">{{ user.name }}</h1>
+            <p class="profile-head__email">{{ user.email }}</p>
             <div class="profile-head__phone">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
@@ -110,8 +155,32 @@ onMounted(async () => {
               <span>{{ user.phone }}</span>
             </div>
           </div>
-          <span class="profile-head__badge">{{ ordersCountLabel }}</span>
+          <div class="profile-head__actions">
+            <span class="profile-head__badge">{{ ordersCountLabel }}</span>
+            <button type="button" class="profile-head__logout" @click="logout">
+              Выйти
+            </button>
+          </div>
         </header>
+
+        <section class="profile-summary" aria-label="Сводка по заказам">
+          <div class="profile-summary__card">
+            <span class="profile-summary__label">Всего заказов</span>
+            <strong class="profile-summary__value">{{ statusCounts.all }}</strong>
+          </div>
+          <div class="profile-summary__card">
+            <span class="profile-summary__label">В доставке</span>
+            <strong class="profile-summary__value">{{ statusCounts.delivering }}</strong>
+          </div>
+          <div class="profile-summary__card">
+            <span class="profile-summary__label">Доставлено</span>
+            <strong class="profile-summary__value">{{ statusCounts.delivered }}</strong>
+          </div>
+          <div class="profile-summary__card">
+            <span class="profile-summary__label">Отменено</span>
+            <strong class="profile-summary__value">{{ statusCounts.cancelled }}</strong>
+          </div>
+        </section>
 
         <section class="profile-orders" aria-labelledby="profile-orders-title">
           <div class="profile-orders__head">
@@ -122,18 +191,31 @@ onMounted(async () => {
             <span class="profile-orders__count">{{ ordersCountLabel }}</span>
           </div>
 
-          <div v-if="orders.length > 0" class="profile-orders__list">
-            <article v-for="order in orders" :key="order.id" class="order-card">
+          <div class="profile-filters" role="tablist" aria-label="Фильтр заказов по статусу">
+            <button
+              v-for="option in filterOptions"
+              :key="option.value"
+              type="button"
+              class="profile-filters__button"
+              :class="{ 'profile-filters__button--active': statusFilter === option.value }"
+              role="tab"
+              :aria-selected="statusFilter === option.value"
+              @click="statusFilter = option.value"
+            >
+              {{ option.label }}
+              <span class="profile-filters__count">{{ option.count }}</span>
+            </button>
+          </div>
+
+          <div v-if="filteredOrders.length > 0" class="profile-orders__list">
+            <article v-for="order in filteredOrders" :key="order.id" class="order-card">
               <header class="order-card__top">
                 <div class="order-card__identity">
-                  <span class="order-card__label">Заказ № {{ order.id }}</span>
+                  <span class="order-card__label">Заказ № {{ order.number || order.id }}</span>
                   <span class="order-card__date">{{ order.date }}</span>
                 </div>
-                <span
-                  class="order-card__status"
-                  :class="{ 'order-card__status--pending': order.status !== 'Доставлен' }"
-                >
-                  {{ order.status }}
+                <span class="order-card__status" :class="`order-card__status--${getOrderStatusTone(order.status)}`">
+                  {{ getOrderStatusLabel(order.status) }}
                 </span>
               </header>
 
@@ -163,8 +245,13 @@ onMounted(async () => {
               </ul>
 
               <footer class="order-card__footer">
-                <span>Сумма заказа</span>
-                <strong>{{ formatPrice(order.total) }}</strong>
+                <div class="order-card__total">
+                  <span>Сумма заказа</span>
+                  <strong>{{ formatPrice(order.total) }}</strong>
+                </div>
+                <button type="button" class="order-card__details" @click="openOrder(order)">
+                  Подробнее
+                </button>
               </footer>
             </article>
           </div>
@@ -188,12 +275,22 @@ onMounted(async () => {
             </div>
             <h3 class="orders-empty__title">Заказов пока нет</h3>
             <p class="orders-empty__text">
-              Оформите первый заказ на главной странице — он появится здесь.
+              {{
+                statusFilter === 'all'
+                  ? 'Оформите первый заказ на главной странице — он появится здесь.'
+                  : 'В этом статусе заказов пока нет. Выберите другой фильтр.'
+              }}
             </p>
           </div>
         </section>
       </template>
     </section>
+
+    <OrderDetailsModal
+      :open="Boolean(activeOrder)"
+      :order="activeOrder"
+      @close="closeOrder"
+    />
   </main>
 </template>
 
@@ -254,7 +351,7 @@ onMounted(async () => {
 }
 
 .profile-card {
-  width: min(100%, 900px);
+  width: min(100%, 980px);
   padding: 38px;
   background: var(--color-surface);
   border-radius: 30px;
@@ -265,7 +362,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 22px;
-  padding-bottom: 30px;
+  padding-bottom: 28px;
   border-bottom: 1px solid #efeff2;
 }
 
@@ -308,11 +405,19 @@ onMounted(async () => {
   overflow-wrap: anywhere;
 }
 
+.profile-head__email {
+  margin: 8px 0 0;
+  color: #5d6068;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .profile-head__phone {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 8px;
   color: #666970;
   font-size: 15px;
   font-weight: 700;
@@ -324,8 +429,15 @@ onMounted(async () => {
   color: var(--color-brand);
 }
 
-.profile-head__badge {
+.profile-head__actions {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.profile-head__badge {
   padding: 10px 14px;
   color: #5c5f67;
   font-size: 13px;
@@ -335,8 +447,59 @@ onMounted(async () => {
   border-radius: 99px;
 }
 
+.profile-head__logout {
+  padding: 8px 14px;
+  color: var(--color-brand);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  background: rgba(255, 59, 92, 0.09);
+  border: 0;
+  border-radius: 99px;
+  transition: background-color 0.18s ease;
+}
+
+.profile-head__logout:hover {
+  background: rgba(255, 59, 92, 0.16);
+}
+
+.profile-head__logout:focus-visible {
+  outline: 3px solid rgba(255, 59, 92, 0.28);
+  outline-offset: 2px;
+}
+
+.profile-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.profile-summary__card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 15px 16px;
+  background: #f7f7f8;
+  border-radius: 17px;
+}
+
+.profile-summary__label {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.profile-summary__value {
+  color: var(--color-text);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
 .profile-orders {
-  margin-top: 30px;
+  margin-top: 28px;
 }
 
 .profile-orders__head {
@@ -375,6 +538,62 @@ onMounted(async () => {
   border-radius: 99px;
 }
 
+.profile-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.profile-filters__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
+  color: #5f626a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--color-control);
+  border: 0;
+  border-radius: 99px;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.profile-filters__button:hover {
+  color: var(--color-text);
+  background: var(--color-control-hover);
+}
+
+.profile-filters__button--active {
+  color: #ffffff;
+  background: var(--color-brand);
+}
+
+.profile-filters__button:focus-visible {
+  outline: 3px solid rgba(255, 59, 92, 0.28);
+  outline-offset: 2px;
+}
+
+.profile-filters__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(31, 32, 36, 0.08);
+  border-radius: 99px;
+}
+
+.profile-filters__button--active .profile-filters__count {
+  background: rgba(255, 255, 255, 0.24);
+}
+
 .profile-orders__list {
   display: flex;
   flex-direction: column;
@@ -383,19 +602,9 @@ onMounted(async () => {
 }
 
 .order-card {
-  padding: 20px 22px;
+  padding: 20px;
   background: #f7f7f8;
   border-radius: 22px;
-  transition:
-    background-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
-}
-
-.order-card:hover {
-  background: var(--color-surface);
-  box-shadow: 0 8px 24px rgba(31, 32, 36, 0.06);
-  transform: translateY(-1px);
 }
 
 .order-card__top {
@@ -414,40 +623,56 @@ onMounted(async () => {
 
 .order-card__label {
   color: var(--color-text);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 
 .order-card__date {
   color: var(--color-muted);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .order-card__status {
   flex: none;
-  padding: 6px 10px;
-  color: #1f9d63;
+  padding: 6px 11px;
   font-size: 12px;
   font-weight: 800;
-  line-height: 1.2;
   white-space: nowrap;
-  background: rgba(31, 157, 99, 0.11);
-  border-radius: 99px;
+  border-radius: 10px;
 }
 
-.order-card__status--pending {
-  color: #b36e00;
-  background: rgba(240, 170, 30, 0.14);
+.order-card__status--brand {
+  color: var(--color-brand);
+  background: rgba(255, 59, 92, 0.1);
+}
+
+.order-card__status--warning {
+  color: #b26a00;
+  background: rgba(255, 170, 0, 0.14);
+}
+
+.order-card__status--info {
+  color: #1767b8;
+  background: rgba(23, 103, 184, 0.11);
+}
+
+.order-card__status--success {
+  color: #1f9d63;
+  background: rgba(31, 157, 99, 0.11);
+}
+
+.order-card__status--danger {
+  color: #c02648;
+  background: rgba(255, 59, 92, 0.11);
 }
 
 .order-card__address {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 14px;
   padding: 10px 12px;
   color: #666970;
   font-size: 13px;
@@ -514,17 +739,48 @@ onMounted(async () => {
   gap: 12px;
   margin-top: 16px;
   padding-top: 14px;
-  color: #666970;
-  font-size: 14px;
-  font-weight: 600;
   border-top: 1px solid #e9e9ec;
 }
 
-.order-card__footer strong {
+.order-card__total {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #666970;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.order-card__total strong {
   color: var(--color-text);
   font-size: 20px;
   font-weight: 900;
   letter-spacing: -0.03em;
+}
+
+.order-card__details {
+  min-height: 42px;
+  padding: 0 16px;
+  color: var(--color-brand);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  background: var(--color-surface);
+  border: 1.5px solid rgba(255, 59, 92, 0.3);
+  border-radius: 13px;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.order-card__details:hover {
+  background: rgba(255, 59, 92, 0.07);
+  border-color: rgba(255, 59, 92, 0.5);
+}
+
+.order-card__details:focus-visible {
+  outline: 3px solid rgba(255, 59, 92, 0.28);
+  outline-offset: 2px;
 }
 
 .orders-empty {
@@ -599,6 +855,13 @@ onMounted(async () => {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.45;
+}
+
+.profile-error__retry {
+  margin-top: 18px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
 }
 
 .profile-loading {
@@ -703,8 +966,15 @@ onMounted(async () => {
   }
 
   .profile-head {
+    flex-wrap: wrap;
     gap: 16px;
-    padding-bottom: 24px;
+    padding-bottom: 22px;
+  }
+
+  .profile-head__actions {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
   }
 
   .profile-head__avatar,
@@ -717,8 +987,8 @@ onMounted(async () => {
     font-size: 22px;
   }
 
-  .profile-head__badge {
-    display: none;
+  .profile-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .profile-orders {
@@ -748,6 +1018,10 @@ onMounted(async () => {
     gap: 8px;
   }
 
+  .order-card__footer {
+    align-items: flex-end;
+  }
+
   .order-item {
     gap: 10px;
   }
@@ -757,7 +1031,7 @@ onMounted(async () => {
     font-size: 13px;
   }
 
-  .order-card__footer strong {
+  .order-card__total strong {
     font-size: 18px;
   }
 
