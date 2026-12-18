@@ -206,7 +206,7 @@ function finishOrder() {
             {{ isCheckingOut ? 'Оформляем…' : 'Продолжить' }}
           </button>
           <p v-if="!isAuthorized" class="cart-panel__hint">
-            Для оформления заказа войдите по номеру телефона
+            Для оформления заказа войдите или зарегистрируйтесь
           </p>
         </footer>
       </template>

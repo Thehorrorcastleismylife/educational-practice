@@ -24,7 +24,6 @@ const {
   openModal,
   closeModal,
   setAddress,
-  setUserPhone,
   setSearchQuery,
 } = useShopStore()
 
@@ -204,8 +203,7 @@ function handleAddressSave(address) {
   closeModal()
 }
 
-function handleAuthSubmit(phone) {
-  setUserPhone(phone)
+function handleAuthSubmit() {
   closeModal()
   router.push({ name: 'profile' })
 }
@@ -410,7 +408,6 @@ function handleAuthSubmit(phone) {
 
     <AuthModal
       :open="state.activeModal === 'auth'"
-      :initial-phone="state.userPhone"
       @close="closeModal"
       @submit="handleAuthSubmit"
     />
