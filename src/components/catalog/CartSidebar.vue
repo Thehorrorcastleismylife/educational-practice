@@ -1,8 +1,9 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useShopStore } from '@/composables/useShopStore'
 import { checkoutOrder } from '@/services/fakeApi'
 import { formatPrice } from '@/services/catalogData'
+import { getOrderStatusLabel } from '@/constants/orderStatuses'
 
 const {
   state,
@@ -11,14 +12,28 @@ const {
   cartTotal,
   isAuthorized,
   openModal,
+  openAuth,
   incrementCartItem,
   decrementCartItem,
   removeFromCart,
   clearCart,
+  setAddress,
 } = useShopStore()
 
+const deliveryAddress = ref(state.address)
+const comment = ref('')
 const isCheckingOut = ref(false)
+const checkoutError = ref('')
 const orderResult = ref(null)
+
+watch(
+  () => state.address,
+  (value) => {
+    if (!deliveryAddress.value) {
+      deliveryAddress.value = value || ''
+    }
+  },
+)
 
 function pluralizeItems(count) {
   const mod10 = count % 10
@@ -29,19 +44,40 @@ function pluralizeItems(count) {
   return 'товаров'
 }
 
-async function handleContinue() {
+function scrollToCatalog() {
+  document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+async function handleCheckout() {
   if (isCheckingOut.value) return
 
+  checkoutError.value = ''
+
   if (!isAuthorized.value) {
-    openModal('auth')
+    openAuth('login')
+    return
+  }
+
+  if (cartDetails.value.length === 0) {
+    checkoutError.value = 'Корзина пуста — добавьте товары из каталога.'
+    return
+  }
+
+  const address = deliveryAddress.value.trim()
+  if (!address) {
+    checkoutError.value = 'Укажите адрес доставки, чтобы оформить заказ.'
     return
   }
 
   isCheckingOut.value = true
   try {
+    setAddress(address)
     const response = await checkoutOrder({
-      address: state.address,
-      phone: state.userPhone,
+      address,
+      phone: state.user?.phone || '',
+      comment: comment.value,
+      userId: state.user?.id || 'user-1',
+      email: state.userEmail,
       items: cartDetails.value.map((item) => ({
         productId: item.productId,
         name: item.product.name,
@@ -51,6 +87,8 @@ async function handleContinue() {
       total: cartTotal.value,
     })
     orderResult.value = response
+  } catch (error) {
+    checkoutError.value = error?.message || 'Не удалось оформить заказ. Попробуйте ещё раз.'
   } finally {
     isCheckingOut.value = false
   }
@@ -58,6 +96,7 @@ async function handleContinue() {
 
 function finishOrder() {
   orderResult.value = null
+  comment.value = ''
   clearCart()
 }
 </script>
@@ -74,7 +113,7 @@ function finishOrder() {
         </div>
       </header>
 
-      <div class="cart-panel__address">
+      <div v-if="state.address" class="cart-panel__address">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path
             d="M8 14.2s4.6-4.1 4.6-7.7a4.6 4.6 0 1 0-9.2 0C3.4 10.1 8 14.2 8 14.2Z"
@@ -85,11 +124,7 @@ function finishOrder() {
           <circle cx="8" cy="6.5" r="1.6" stroke="currentColor" stroke-width="1.6" />
         </svg>
         <span class="cart-panel__address-text">{{ state.address }}</span>
-        <button
-          type="button"
-          class="cart-panel__address-change"
-          @click="openModal('address')"
-        >
+        <button type="button" class="cart-panel__address-change" @click="openModal('address')">
           Изменить
         </button>
       </div>
@@ -110,20 +145,15 @@ function finishOrder() {
         </div>
         <h3 class="cart-empty__title">Корзина пока пуста</h3>
         <p class="cart-empty__text">Добавьте товары из каталога — они появятся здесь.</p>
+        <button type="button" class="cart-empty__link" @click="scrollToCatalog">
+          Перейти в каталог
+        </button>
       </div>
 
       <template v-else>
         <TransitionGroup name="cart-item" tag="ul" class="cart-panel__list">
-          <li
-            v-for="item in cartDetails"
-            :key="item.productId"
-            class="cart-item"
-          >
-            <img
-              :src="item.product.image"
-              :alt="item.product.name"
-              class="cart-item__image"
-            />
+          <li v-for="item in cartDetails" :key="item.productId" class="cart-item">
+            <img :src="item.product.image" :alt="item.product.name" class="cart-item__image" />
 
             <div class="cart-item__body">
               <div class="cart-item__top">
@@ -145,7 +175,9 @@ function finishOrder() {
                 </button>
               </div>
 
-              <span class="cart-item__unit">{{ item.product.unit }}</span>
+              <span class="cart-item__unit">
+                {{ item.product.unit }} · {{ formatPrice(item.product.price) }} / шт.
+              </span>
 
               <div class="cart-item__bottom">
                 <div class="cart-item__stepper">
@@ -197,13 +229,38 @@ function finishOrder() {
             <span>{{ formatPrice(cartTotal) }}</span>
           </div>
 
+          <label class="cart-panel__field">
+            <span class="cart-panel__field-label">Адрес доставки</span>
+            <input
+              v-model="deliveryAddress"
+              class="cart-panel__input"
+              type="text"
+              name="delivery-address"
+              placeholder="Город, улица, дом, квартира"
+              autocomplete="street-address"
+            />
+          </label>
+
+          <label class="cart-panel__field">
+            <span class="cart-panel__field-label">Комментарий к заказу</span>
+            <textarea
+              v-model="comment"
+              class="cart-panel__textarea"
+              name="order-comment"
+              rows="2"
+              placeholder="Позвонить у подъезда, домофон и т. п."
+            ></textarea>
+          </label>
+
+          <p v-if="checkoutError" class="cart-panel__error" role="alert">{{ checkoutError }}</p>
+
           <button
             type="button"
             class="primary-button cart-panel__continue"
             :disabled="isCheckingOut"
-            @click="handleContinue"
+            @click="handleCheckout"
           >
-            {{ isCheckingOut ? 'Оформляем…' : 'Продолжить' }}
+            {{ isCheckingOut ? 'Оформляем…' : 'Оформить заказ' }}
           </button>
           <p v-if="!isAuthorized" class="cart-panel__hint">
             Для оформления заказа войдите или зарегистрируйтесь
@@ -231,6 +288,10 @@ function finishOrder() {
       <div class="cart-success__number">
         <span>Номер заказа</span>
         <strong>{{ orderResult.orderId }}</strong>
+      </div>
+      <div class="cart-success__number">
+        <span>Статус</span>
+        <strong>{{ getOrderStatusLabel(orderResult.order.status) }}</strong>
       </div>
       <div class="cart-success__total">
         <span>Сумма заказа</span>
@@ -360,15 +421,36 @@ function finishOrder() {
 }
 
 .cart-empty__text {
-  margin: 7px 0 0;
+  margin: 8px 0 0;
   color: var(--color-muted);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
 }
 
+.cart-empty__link {
+  margin-top: 16px;
+  padding: 10px 16px;
+  color: var(--color-brand);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  background: rgba(255, 59, 92, 0.09);
+  border: 0;
+  border-radius: 12px;
+  transition: background-color 0.18s ease;
+}
+
+.cart-empty__link:hover {
+  background: rgba(255, 59, 92, 0.16);
+}
+
+.cart-empty__link:focus-visible {
+  outline: 3px solid rgba(255, 59, 92, 0.28);
+  outline-offset: 2px;
+}
+
 .cart-panel__list {
-  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -558,6 +640,60 @@ function finishOrder() {
 .cart-panel__total-row span:last-child {
   font-size: 21px;
   letter-spacing: -0.03em;
+}
+
+.cart-panel__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.cart-panel__field-label {
+  color: #4f5259;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cart-panel__input,
+.cart-panel__textarea {
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--color-control);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  outline: none;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.cart-panel__textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.cart-panel__input:focus,
+.cart-panel__textarea:focus {
+  background: var(--color-surface);
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 4px rgba(255, 59, 92, 0.1);
+}
+
+.cart-panel__error {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  color: #c02648;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  background: rgba(255, 59, 92, 0.09);
+  border-radius: 11px;
 }
 
 .cart-panel__continue {

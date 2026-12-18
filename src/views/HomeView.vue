@@ -233,7 +233,7 @@ function handleAuthSubmit() {
             </div>
           </aside>
 
-          <section class="catalog-main" aria-labelledby="catalog-title">
+          <section id="catalog" class="catalog-main" aria-labelledby="catalog-title">
             <div class="catalog-main__head">
               <div class="catalog-main__heading">
                 <button
