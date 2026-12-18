@@ -22,7 +22,7 @@ export const COURIER_ORDERS = [
     distance: '1,8 км',
     readyAt: '12:30',
     comment: 'Позвонить за 10 минут до прибытия',
-    status: 'available',
+    status: 'assigned',
   },
   {
     id: 'order-1043',
@@ -36,7 +36,7 @@ export const COURIER_ORDERS = [
     distance: '2,4 км',
     readyAt: '12:40',
     comment: '',
-    status: 'available',
+    status: 'assigned',
   },
   {
     id: 'order-1044',
@@ -50,7 +50,7 @@ export const COURIER_ORDERS = [
     distance: '3,1 км',
     readyAt: '12:45',
     comment: 'Домофон 302, подняться на 3 этаж',
-    status: 'available',
+    status: 'in_progress',
   },
   {
     id: 'order-1045',
@@ -92,6 +92,6 @@ export const COURIER_ORDERS = [
     distance: '2,0 км',
     readyAt: '13:05',
     comment: '',
-    status: 'available',
+    status: 'delivered',
   },
 ]
