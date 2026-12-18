@@ -4,8 +4,10 @@ import ProfileView from '@/views/ProfileView.vue'
 import CourierOrdersView from '@/views/CourierOrdersView.vue'
 import AdminLayout from '@/components/admin/AdminLayout.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
-import AdminLayout from '@/components/admin/AdminLayout.vue'
-import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
+import AdminOrdersView from '@/views/admin/AdminOrdersView.vue'
+import AdminProductsView from '@/views/admin/AdminProductsView.vue'
+import ForbiddenView from '@/views/system/ForbiddenView.vue'
+import NotFoundView from '@/views/system/NotFoundView.vue'
 import { useShopStore } from '@/composables/useShopStore'
 
 const router = createRouter({
@@ -37,22 +39,27 @@ const router = createRouter({
           name: 'admin-dashboard',
           component: AdminDashboardView,
         },
-      ],
-    },
-    {
-      path: '/admin',
-      component: AdminLayout,
-      children: [
         {
-          path: '',
-          name: 'admin-dashboard',
-          component: AdminDashboardView,
+          path: 'orders',
+          name: 'admin-orders',
+          component: AdminOrdersView,
+        },
+        {
+          path: 'products',
+          name: 'admin-products',
+          component: AdminProductsView,
         },
       ],
     },
     {
+      path: '/403',
+      name: 'forbidden',
+      component: ForbiddenView,
+    },
+    {
       path: '/:pathMatch(.*)*',
-      redirect: { name: 'home' },
+      name: 'not-found',
+      component: NotFoundView,
     },
   ],
   scrollBehavior: () => ({ top: 0 }),
