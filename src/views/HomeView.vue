@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import CategorySidebar from '@/components/catalog/CategorySidebar.vue'
 import PriceFilter from '@/components/catalog/PriceFilter.vue'
@@ -20,11 +21,15 @@ const {
   addToCart,
   incrementCartItem,
   decrementCartItem,
+  openModal,
   closeModal,
   setAddress,
   setUserPhone,
   setSearchQuery,
 } = useShopStore()
+
+const route = useRoute()
+const router = useRouter()
 
 const categories = ref([])
 const products = ref([])
@@ -120,6 +125,11 @@ const isFilterActive = computed(
 )
 
 onMounted(async () => {
+  if (route.query.auth === '1') {
+    openModal('auth')
+    router.replace({ name: 'home' })
+  }
+
   try {
     const response = await fetchCatalog()
     categories.value = response.categories
@@ -197,6 +207,7 @@ function handleAddressSave(address) {
 function handleAuthSubmit(phone) {
   setUserPhone(phone)
   closeModal()
+  router.push({ name: 'profile' })
 }
 </script>
 

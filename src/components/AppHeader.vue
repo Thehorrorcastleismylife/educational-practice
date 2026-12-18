@@ -1,11 +1,13 @@
 <script setup>
 import { computed } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import addressIcon from '@/assets/images/other/символ адреса.png'
 import accountIcon from '@/assets/images/other/символ аккаунта.png'
 import searchIcon from '@/assets/images/other/символ поиска лупа.png'
 import { useShopStore } from '@/composables/useShopStore'
 
 const { state, openModal, setSearchQuery } = useShopStore()
+const router = useRouter()
 
 const searchQuery = computed({
   get: () => state.searchQuery,
@@ -17,14 +19,23 @@ const userPhone = computed(() => state.userPhone)
 function clearSearch() {
   setSearchQuery('')
 }
+
+function handleAccountClick() {
+  if (userPhone.value) {
+    router.push({ name: 'profile' })
+    return
+  }
+
+  openModal('auth')
+}
 </script>
 
 <template>
   <header class="app-header">
     <div class="app-header__panel">
-      <a class="app-header__logo" href="/" aria-label="Вкусность Маркет — на главную">
+      <RouterLink class="app-header__logo" to="/" aria-label="Вкусность Маркет — на главную">
         Вкусность маркет
-      </a>
+      </RouterLink>
 
       <form
         class="header-search"
@@ -69,10 +80,10 @@ function clearSearch() {
         <button
           type="button"
           class="header-login"
-          :title="userPhone ? `Вы вошли как ${userPhone}` : undefined"
-          :aria-label="userPhone ? 'Вы вошли' : 'Войти'"
-          aria-haspopup="dialog"
-          @click="openModal('auth')"
+          :title="userPhone ? `Открыть профиль: ${userPhone}` : undefined"
+          :aria-label="userPhone ? 'Открыть профиль' : 'Войти'"
+          :aria-haspopup="userPhone ? undefined : 'dialog'"
+          @click="handleAccountClick"
         >
           <img :src="accountIcon" class="header-login__icon" alt="" aria-hidden="true" />
           <span class="header-login__label">{{ userPhone ? 'Вы вошли' : 'Войти' }}</span>
