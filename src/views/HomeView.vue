@@ -408,6 +408,7 @@ function handleAuthSubmit() {
 
     <AuthModal
       :open="state.activeModal === 'auth'"
+      :initial-mode="state.authMode"
       @close="closeModal"
       @submit="handleAuthSubmit"
     />

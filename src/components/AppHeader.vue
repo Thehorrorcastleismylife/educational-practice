@@ -6,7 +6,7 @@ import accountIcon from '@/assets/images/other/символ аккаунта.png
 import searchIcon from '@/assets/images/other/символ поиска лупа.png'
 import { useShopStore } from '@/composables/useShopStore'
 
-const { state, openModal, setSearchQuery } = useShopStore()
+const { state, openModal, openAuth, setSearchQuery, clearSession } = useShopStore()
 const router = useRouter()
 
 const searchQuery = computed({
@@ -14,19 +14,30 @@ const searchQuery = computed({
   set: (value) => setSearchQuery(value),
 })
 const address = computed(() => state.address)
-const userPhone = computed(() => state.userPhone)
+const isAuthorized = computed(() => Boolean(state.token))
+const userLabel = computed(() => state.user?.name || state.userEmail || 'Профиль')
 
 function clearSearch() {
   setSearchQuery('')
 }
 
-function handleAccountClick() {
-  if (userPhone.value) {
-    router.push({ name: 'profile' })
-    return
-  }
+function handleLogin() {
+  openAuth('login')
+}
 
-  openModal('auth')
+function handleRegister() {
+  openAuth('register')
+}
+
+function handleProfile() {
+  router.push({ name: 'profile' })
+}
+
+function handleLogout() {
+  clearSession()
+  if (router.currentRoute.value.name === 'profile') {
+    router.push({ name: 'home' })
+  }
 }
 </script>
 
@@ -77,17 +88,47 @@ function handleAccountClick() {
       </form>
 
       <div class="app-header__actions">
-        <button
-          type="button"
-          class="header-login"
-          :title="userPhone ? `Открыть профиль: ${userPhone}` : undefined"
-          :aria-label="userPhone ? 'Открыть профиль' : 'Войти'"
-          :aria-haspopup="userPhone ? undefined : 'dialog'"
-          @click="handleAccountClick"
-        >
-          <img :src="accountIcon" class="header-login__icon" alt="" aria-hidden="true" />
-          <span class="header-login__label">{{ userPhone ? 'Вы вошли' : 'Войти' }}</span>
-        </button>
+        <template v-if="isAuthorized">
+          <button
+            type="button"
+            class="header-login header-login--profile"
+            :title="`Открыть профиль: ${userLabel}`"
+            aria-label="Открыть личный кабинет"
+            @click="handleProfile"
+          >
+            <img :src="accountIcon" class="header-login__icon" alt="" aria-hidden="true" />
+            <span class="header-login__label">Кабинет</span>
+          </button>
+          <button
+            type="button"
+            class="header-register header-register--logout"
+            aria-label="Выйти из аккаунта"
+            @click="handleLogout"
+          >
+            <span class="header-register__label">Выйти</span>
+          </button>
+        </template>
+        <template v-else>
+          <button
+            type="button"
+            class="header-login"
+            aria-label="Войти"
+            aria-haspopup="dialog"
+            @click="handleLogin"
+          >
+            <img :src="accountIcon" class="header-login__icon" alt="" aria-hidden="true" />
+            <span class="header-login__label">Войти</span>
+          </button>
+          <button
+            type="button"
+            class="header-register"
+            aria-label="Регистрация"
+            aria-haspopup="dialog"
+            @click="handleRegister"
+          >
+            <span class="header-register__label">Регистрация</span>
+          </button>
+        </template>
       </div>
 
       <button
@@ -307,11 +348,11 @@ function handleAccountClick() {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-width: clamp(172px, 13.8vw, 250px);
+  min-width: clamp(132px, 10vw, 180px);
   height: 52px;
-  padding: 0 24px;
+  padding: 0 20px;
   color: var(--color-text);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -337,14 +378,73 @@ function handleAccountClick() {
   mix-blend-mode: multiply;
 }
 
-.header-login:active {
+.header-register {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(144px, 11vw, 200px);
+  height: 52px;
+  padding: 0 20px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--color-brand);
+  border: 0;
+  border-radius: 50px;
+  transition:
+    background-color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.header-register:hover {
+  background: #f02d51;
+}
+
+.header-register--logout {
+  color: var(--color-brand);
+  background: rgba(255, 59, 92, 0.09);
+}
+
+.header-register--logout:hover {
+  background: rgba(255, 59, 92, 0.16);
+}
+
+.header-login:active,
+.header-register:active {
   transform: scale(0.985);
 }
 
 .header-login:focus-visible,
+.header-register:focus-visible,
 .header-address:focus-visible {
   outline: 3px solid rgba(255, 59, 92, 0.28);
   outline-offset: 2px;
+}
+
+@media (max-width: 1280px) {
+  .header-register__label {
+    display: none;
+  }
+
+  .header-register {
+    min-width: 52px;
+    width: 52px;
+    padding: 0;
+  }
+
+  .header-register::before {
+    content: '+';
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .header-register--logout::before {
+    content: '↪';
+    font-size: 20px;
+  }
 }
 
 @media (max-width: 1100px) {
@@ -376,10 +476,14 @@ function handleAccountClick() {
   }
 
   .header-login {
-    min-width: 170px;
+    min-width: 150px;
     height: 48px;
-    padding: 0 20px;
+    padding: 0 18px;
     font-size: 16px;
+  }
+
+  .header-register {
+    height: 48px;
   }
 
   .header-address {
@@ -416,7 +520,8 @@ function handleAccountClick() {
     gap: 8px;
   }
 
-  .header-login {
+  .header-login,
+  .header-register {
     width: 48px;
     min-width: 48px;
     height: 48px;

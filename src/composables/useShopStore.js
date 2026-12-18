@@ -40,6 +40,7 @@ const state = reactive({
   cartItems: [],
   searchQuery: '',
   activeModal: null,
+  authMode: 'login',
 })
 
 let userRequest = null
@@ -117,6 +118,11 @@ async function authorize({ mode, email, password }) {
 export function useShopStore() {
   function openModal(modalName) {
     state.activeModal = modalName
+  }
+
+  function openAuth(mode = 'login') {
+    state.authMode = mode === 'register' ? 'register' : 'login'
+    state.activeModal = 'auth'
   }
 
   function closeModal() {
@@ -205,6 +211,7 @@ export function useShopStore() {
     isAuthorized,
     currentUser,
     openModal,
+    openAuth,
     closeModal,
     setAddress,
     setSearchQuery,
