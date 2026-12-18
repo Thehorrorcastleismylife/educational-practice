@@ -1,17 +1,28 @@
 <script setup>
 import { computed } from 'vue'
 import { formatPrice } from '@/services/catalogData'
+import { getCourierStatusLabel, getCourierStatusTone } from '@/constants/orderStatuses'
 
 const props = defineProps({
   order: {
     type: Object,
     required: true,
   },
+  pending: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-const emit = defineEmits(['action'])
+const emit = defineEmits(['take', 'start', 'complete'])
 
-const isTaken = computed(() => props.order.status === 'taken')
+const isAvailable = computed(() => props.order.status === 'available')
+const isAssigned = computed(() => props.order.status === 'assigned')
+const isInProgress = computed(() => props.order.status === 'in_progress')
+const isDelivered = computed(() => props.order.status === 'delivered')
+
+const statusLabel = computed(() => getCourierStatusLabel(props.order.status))
+const statusTone = computed(() => getCourierStatusTone(props.order.status))
 
 const itemsLabel = computed(() => {
   const count = props.order.itemsCount
@@ -27,14 +38,14 @@ const itemsLabel = computed(() => {
 </script>
 
 <template>
-  <article class="order-card" :class="{ 'order-card--taken': isTaken }">
+  <article class="order-card" :class="`order-card--${statusTone}`">
     <header class="order-card__head">
       <div>
         <span class="order-card__number">Заказ {{ order.number }}</span>
         <span class="order-card__ready">Готов к выдаче в {{ order.readyAt }}</span>
       </div>
-      <span class="order-card__status" :class="{ 'order-card__status--taken': isTaken }">
-        {{ isTaken ? 'В работе' : 'Доступен' }}
+      <span class="order-card__status" :class="`order-card__status--${statusTone}`">
+        {{ statusLabel }}
       </span>
     </header>
 
@@ -55,6 +66,7 @@ const itemsLabel = computed(() => {
       <span class="order-card__chip">{{ itemsLabel }}</span>
       <span class="order-card__chip">{{ order.distance }}</span>
       <span class="order-card__chip">Клиент: {{ order.customer }}</span>
+      <span class="order-card__chip order-card__chip--phone">{{ order.customerPhone }}</span>
     </div>
 
     <p v-if="order.comment" class="order-card__comment">{{ order.comment }}</p>
@@ -66,14 +78,55 @@ const itemsLabel = computed(() => {
         <span class="order-card__money-note">Заказ на {{ formatPrice(order.total) }}</span>
       </div>
 
-      <button
-        type="button"
-        class="order-card__button"
-        :class="isTaken ? 'order-card__button--release' : 'primary-button'"
-        @click="emit('action', order)"
-      >
-        {{ isTaken ? 'Отдать заказ' : 'Взять заказ' }}
-      </button>
+      <div class="order-card__actions">
+        <template v-if="isAvailable">
+          <button
+            type="button"
+            class="primary-button order-card__button"
+            :disabled="pending"
+            @click="emit('take', order)"
+          >
+            {{ pending ? 'Берём…' : 'Взять заказ' }}
+          </button>
+        </template>
+
+        <template v-else-if="isAssigned">
+          <button
+            type="button"
+            class="primary-button order-card__button"
+            :disabled="pending"
+            @click="emit('start', order)"
+          >
+            {{ pending ? 'Обновляем…' : 'Взять в работу' }}
+          </button>
+          <button
+            type="button"
+            class="order-card__button order-card__button--secondary"
+            disabled
+            title="Сначала возьмите заказ в работу"
+          >
+            Доставлено
+          </button>
+        </template>
+
+        <template v-else-if="isInProgress">
+          <button type="button" class="order-card__button order-card__button--secondary" disabled>
+            В работе
+          </button>
+          <button
+            type="button"
+            class="primary-button order-card__button"
+            :disabled="pending"
+            @click="emit('complete', order)"
+          >
+            {{ pending ? 'Завершаем…' : 'Доставлено' }}
+          </button>
+        </template>
+
+        <template v-else-if="isDelivered">
+          <span class="order-card__done">Заказ доставлен</span>
+        </template>
+      </div>
     </footer>
   </article>
 </template>
@@ -97,9 +150,14 @@ const itemsLabel = computed(() => {
   box-shadow: 0 10px 24px rgba(31, 32, 36, 0.07);
 }
 
-.order-card--taken {
+.order-card--brand {
   background: #fff7f9;
   border-color: rgba(255, 59, 92, 0.28);
+}
+
+.order-card--info {
+  background: #f5f9ff;
+  border-color: rgba(23, 103, 184, 0.2);
 }
 
 .order-card__head {
@@ -129,17 +187,25 @@ const itemsLabel = computed(() => {
 .order-card__status {
   flex: none;
   padding: 5px 10px;
-  color: #1f9d63;
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
-  background: rgba(31, 157, 99, 0.1);
   border-radius: 9px;
 }
 
-.order-card__status--taken {
+.order-card__status--success {
+  color: #1f9d63;
+  background: rgba(31, 157, 99, 0.1);
+}
+
+.order-card__status--brand {
   color: var(--color-brand);
   background: rgba(255, 59, 92, 0.1);
+}
+
+.order-card__status--info {
+  color: #1767b8;
+  background: rgba(23, 103, 184, 0.11);
 }
 
 .order-card__address {
@@ -173,6 +239,11 @@ const itemsLabel = computed(() => {
   font-weight: 600;
   background: var(--color-surface);
   border-radius: 9px;
+}
+
+.order-card__chip--phone {
+  color: var(--color-brand);
+  background: rgba(255, 59, 92, 0.08);
 }
 
 .order-card__comment {
@@ -222,18 +293,26 @@ const itemsLabel = computed(() => {
   font-weight: 600;
 }
 
-.order-card__button {
+.order-card__actions {
+  display: flex;
   flex: none;
-  min-height: 46px;
-  padding: 0 18px;
-  font-size: 14px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 62%;
+}
+
+.order-card__button {
+  min-height: 44px;
+  padding: 0 15px;
+  font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-  border-radius: 14px;
+  border-radius: 13px;
 }
 
-.order-card__button--release {
+.order-card__button--secondary {
   color: var(--color-brand);
   background: var(--color-surface);
   border: 1.5px solid rgba(255, 59, 92, 0.32);
@@ -242,14 +321,30 @@ const itemsLabel = computed(() => {
     border-color 0.18s ease;
 }
 
-.order-card__button--release:hover {
+.order-card__button--secondary:hover:not(:disabled) {
   background: rgba(255, 59, 92, 0.07);
   border-color: rgba(255, 59, 92, 0.5);
 }
 
-.order-card__button--release:focus-visible {
+.order-card__button--secondary:disabled {
+  color: #9b9da5;
+  cursor: not-allowed;
+  background: var(--color-control);
+  border-color: transparent;
+}
+
+.order-card__button:focus-visible {
   outline: 3px solid rgba(255, 59, 92, 0.3);
   outline-offset: 2px;
+}
+
+.order-card__done {
+  padding: 8px 12px;
+  color: #1f9d63;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(31, 157, 99, 0.1);
+  border-radius: 11px;
 }
 
 @media (max-width: 560px) {
@@ -263,8 +358,13 @@ const itemsLabel = computed(() => {
     flex-direction: column;
   }
 
+  .order-card__actions {
+    max-width: none;
+    justify-content: stretch;
+  }
+
   .order-card__button {
-    width: 100%;
+    flex: 1;
   }
 }
 </style>

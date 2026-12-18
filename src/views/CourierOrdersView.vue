@@ -1,69 +1,80 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import OrderCard from '@/components/courier/OrderCard.vue'
-import OrderActionModal from '@/components/modals/OrderActionModal.vue'
-import { fetchCourierOrders, releaseCourierOrder, takeCourierOrder } from '@/services/fakeApi'
+import {
+  completeCourierOrder,
+  fetchCourierOrders,
+  startCourierOrder,
+  takeCourierOrder,
+} from '@/services/fakeApi'
 
 const courier = ref(null)
 const orders = ref([])
 const isLoading = ref(true)
-
-const activeAction = ref(null)
-const isActionPending = ref(false)
+const loadError = ref('')
+const actionError = ref('')
+const pendingOrderId = ref('')
 
 const availableOrders = computed(() =>
   orders.value.filter((order) => order.status === 'available'),
 )
 
-const takenOrders = computed(() => orders.value.filter((order) => order.status === 'taken'))
+const activeOrders = computed(() =>
+  orders.value.filter((order) => ['assigned', 'in_progress'].includes(order.status)),
+)
 
-onMounted(async () => {
+const deliveredOrders = computed(() =>
+  orders.value.filter((order) => order.status === 'delivered'),
+)
+
+const inProgressCount = computed(
+  () => orders.value.filter((order) => order.status === 'in_progress').length,
+)
+
+async function loadOrders() {
+  isLoading.value = true
+  loadError.value = ''
+
   try {
     const response = await fetchCourierOrders()
     courier.value = response.courier
     orders.value = response.orders.map((order) => ({ ...order }))
+  } catch {
+    loadError.value = 'Не удалось загрузить смену. Попробуйте обновить страницу.'
   } finally {
     isLoading.value = false
   }
-})
-
-function openAction(action, order) {
-  activeAction.value = { action, order }
 }
 
-function closeActionModal() {
-  if (!isActionPending.value) {
-    activeAction.value = null
-  }
+function updateOrder(orderId, nextOrder) {
+  const index = orders.value.findIndex((order) => order.id === orderId)
+  if (index === -1) return
+
+  orders.value[index] = nextOrder ? { ...nextOrder } : { ...orders.value[index] }
 }
 
-function updateOrderStatus(orderId, status) {
-  const targetOrder = orders.value.find((order) => order.id === orderId)
-  if (targetOrder) {
-    targetOrder.status = status
-  }
-}
+async function runAction(order, action) {
+  if (pendingOrderId.value) return
 
-async function confirmAction() {
-  if (!activeAction.value || isActionPending.value) return
-
-  const { action, order } = activeAction.value
-  isActionPending.value = true
+  pendingOrderId.value = order.id
+  actionError.value = ''
 
   try {
-    if (action === 'take') {
-      await takeCourierOrder(order.id)
-      updateOrderStatus(order.id, 'taken')
-    } else {
-      await releaseCourierOrder(order.id)
-      updateOrderStatus(order.id, 'available')
-    }
+    let response
+    if (action === 'take') response = await takeCourierOrder(order.id)
+    else if (action === 'start') response = await startCourierOrder(order.id)
+    else response = await completeCourierOrder(order.id)
 
-    activeAction.value = null
+    updateOrder(order.id, response.order)
+  } catch {
+    actionError.value = 'Не удалось обновить статус заказа. Попробуйте ещё раз.'
   } finally {
-    isActionPending.value = false
+    pendingOrderId.value = ''
   }
 }
+
+onMounted(loadOrders)
 </script>
 
 <template>
@@ -99,11 +110,11 @@ async function confirmAction() {
             </div>
             <div class="courier-stat">
               <span class="courier-stat__label">В работе</span>
-              <strong class="courier-stat__value">{{ takenOrders.length }}</strong>
+              <strong class="courier-stat__value">{{ inProgressCount }}</strong>
             </div>
             <div class="courier-stat">
-              <span class="courier-stat__label">Доступно заказов</span>
-              <strong class="courier-stat__value">{{ availableOrders.length }}</strong>
+              <span class="courier-stat__label">Активные заказы</span>
+              <strong class="courier-stat__value">{{ activeOrders.length }}</strong>
             </div>
             <div class="courier-stat">
               <span class="courier-stat__label">Смена</span>
@@ -120,26 +131,41 @@ async function confirmAction() {
         <span>Загружаем смену…</span>
       </div>
 
+      <div v-else-if="loadError" class="courier-error" role="alert">
+        <div class="courier-error__icon" aria-hidden="true">!</div>
+        <h1 class="courier-error__title">Смена недоступна</h1>
+        <p class="courier-error__text">{{ loadError }}</p>
+        <button type="button" class="primary-button courier-error__button" @click="loadOrders">
+          Повторить загрузку
+        </button>
+      </div>
+
       <template v-else>
-        <section class="orders-section" aria-labelledby="taken-orders-title">
+        <p v-if="actionError" class="courier-alert" role="alert">{{ actionError }}</p>
+
+        <section class="orders-section" aria-labelledby="active-orders-title">
           <div class="orders-section__head">
             <div class="orders-section__heading">
-              <h2 id="taken-orders-title" class="orders-section__title">Мои заказы</h2>
-              <p class="orders-section__subtitle">Заказы, которые вы уже взяли</p>
+              <h2 id="active-orders-title" class="orders-section__title">Активные заказы</h2>
+              <p class="orders-section__subtitle">
+                Назначенные заказы: возьмите в работу, затем подтвердите доставку
+              </p>
             </div>
-            <span class="orders-section__count">{{ takenOrders.length }}</span>
+            <span class="orders-section__count">{{ activeOrders.length }}</span>
           </div>
 
-          <div v-if="takenOrders.length > 0" class="orders-grid">
+          <div v-if="activeOrders.length > 0" class="orders-grid">
             <OrderCard
-              v-for="order in takenOrders"
+              v-for="order in activeOrders"
               :key="order.id"
               :order="order"
-              @action="openAction('release', order)"
+              :pending="pendingOrderId === order.id"
+              @start="runAction($event, 'start')"
+              @complete="runAction($event, 'complete')"
             />
           </div>
           <p v-else class="orders-empty">
-            Вы пока не взяли ни одного заказа. Выберите подходящий из доступных ниже.
+            Активных заказов пока нет. Возьмите подходящий заказ из доступных ниже.
           </p>
         </section>
 
@@ -147,7 +173,7 @@ async function confirmAction() {
           <div class="orders-section__head">
             <div class="orders-section__heading">
               <h2 id="available-orders-title" class="orders-section__title">
-                Возможные заказы
+                Доступные заказы
               </h2>
               <p class="orders-section__subtitle">Свободные заказы рядом с вами</p>
             </div>
@@ -159,24 +185,38 @@ async function confirmAction() {
               v-for="order in availableOrders"
               :key="order.id"
               :order="order"
-              @action="openAction('take', order)"
+              :pending="pendingOrderId === order.id"
+              @take="runAction($event, 'take')"
             />
           </div>
           <p v-else class="orders-empty">
             Свободных заказов пока нет — загляните чуть позже.
           </p>
         </section>
+
+        <section
+          v-if="deliveredOrders.length > 0"
+          class="orders-section"
+          aria-labelledby="delivered-orders-title"
+        >
+          <div class="orders-section__head">
+            <div class="orders-section__heading">
+              <h2 id="delivered-orders-title" class="orders-section__title">Доставленные</h2>
+              <p class="orders-section__subtitle">Заказы, завершённые сегодня</p>
+            </div>
+            <span class="orders-section__count">{{ deliveredOrders.length }}</span>
+          </div>
+
+          <div class="orders-grid">
+            <OrderCard
+              v-for="order in deliveredOrders"
+              :key="order.id"
+              :order="order"
+            />
+          </div>
+        </section>
       </template>
     </div>
-
-    <OrderActionModal
-      :open="Boolean(activeAction)"
-      :action="activeAction?.action ?? null"
-      :order="activeAction?.order ?? null"
-      :is-submitting="isActionPending"
-      @close="closeActionModal"
-      @confirm="confirmAction"
-    />
   </div>
 </template>
 
@@ -388,6 +428,61 @@ async function confirmAction() {
   }
 }
 
+.courier-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 44px 20px;
+  text-align: center;
+  background: var(--color-surface);
+  border-radius: 26px;
+}
+
+.courier-error__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: var(--color-brand);
+  font-size: 28px;
+  font-weight: 900;
+  background: rgba(255, 59, 92, 0.09);
+  border-radius: 50%;
+}
+
+.courier-error__title {
+  margin: 16px 0 0;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+
+.courier-error__text {
+  max-width: 380px;
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.courier-error__button {
+  margin-top: 18px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
+}
+
+.courier-alert {
+  margin: 0;
+  padding: 12px 16px;
+  color: #c02648;
+  font-size: 14px;
+  font-weight: 600;
+  background: rgba(255, 59, 92, 0.09);
+  border-radius: 16px;
+}
+
 .orders-section {
   padding: 22px 24px 24px;
   background: var(--color-surface);
@@ -516,7 +611,8 @@ async function confirmAction() {
     border-radius: 22px;
   }
 
-  .courier-loading {
+  .courier-loading,
+  .courier-error {
     border-radius: 22px;
   }
 }
