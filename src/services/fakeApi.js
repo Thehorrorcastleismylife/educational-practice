@@ -1,4 +1,5 @@
 import { CATEGORIES, PRODUCTS } from '@/services/catalogData'
+import { COURIER_ORDERS, COURIER_PROFILE } from '@/services/courierData'
 
 const FAKE_RESPONSE_DELAY = 250
 
@@ -156,6 +157,21 @@ export function fetchCatalog() {
     categories: CATEGORIES,
     products: PRODUCTS,
   })
+}
+
+export function fetchCourierOrders() {
+  return fakeResponse({
+    courier: COURIER_PROFILE,
+    orders: COURIER_ORDERS,
+  })
+}
+
+export function takeCourierOrder(orderId) {
+  return fakeResponse({ orderId })
+}
+
+export function releaseCourierOrder(orderId) {
+  return fakeResponse({ orderId })
 }
 
 export function checkoutOrder({ address, phone, items, total }) {
